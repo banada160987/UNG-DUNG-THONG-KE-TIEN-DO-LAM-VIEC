@@ -18,8 +18,48 @@ const DEFAULT_PACKAGES = [
   { id: 'p4', package_key: 'year', title: 'Đăng ký Cả Năm Học (7 tháng)', months_count: 7, fee_amount: 350000, description: 'Thời hạn 7 tháng (Từ 01/11/2026 đến 31/05/2027)', sort_order: 4, is_active: true }
 ];
 
+export const getLocalTodayStr = () => {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
+
+const addMonthsToDateStr = (dateStr, months) => {
+  const parts = String(dateStr || '').split('-').map(Number);
+  if (parts.length !== 3 || parts.some(isNaN)) return '';
+  const [year, month, day] = parts;
+  const targetMonthIndex = (month - 1) + months;
+  const targetYear = year + Math.floor(targetMonthIndex / 12);
+  const normalizedMonth = ((targetMonthIndex % 12) + 12) % 12;
+  const maxDayInMonth = new Date(targetYear, normalizedMonth + 1, 0).getDate();
+  const clampedDay = Math.min(day, maxDayInMonth);
+  return `${targetYear}-${String(normalizedMonth + 1).padStart(2, '0')}-${String(clampedDay).padStart(2, '0')}`;
+};
+
+const inferGradeLevel = (studentClass, fallbackGrade = '') => {
+  const clean = String(studentClass || '').trim().toUpperCase();
+  if (clean.startsWith('10')) return 'Khối 10';
+  if (clean.startsWith('11')) return 'Khối 11';
+  if (clean.startsWith('12')) return 'Khối 12';
+  return fallbackGrade;
+};
+
+const getPackageLabel = (packageType, packagesList = []) => {
+  const found = (packagesList || []).find(p => (p.package_key || p.key) === packageType);
+  if (found && found.title) return found.title;
+  switch (packageType) {
+    case 'month': return 'Tháng (1 thg)';
+    case 'quarter': return 'Quý (3 thg)';
+    case 'term': return 'Học kỳ (5 thg)';
+    case 'year': return 'Cả năm (7 thg)';
+    default: return packageType || 'Khác';
+  }
+};
+
 export const calculateParkingDates = (packageKey, customStart = null, packagesList = []) => {
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = getLocalTodayStr();
   const pkg = (packagesList || []).find(p => (p.package_key || p.key) === packageKey) || {};
   
   if (packageKey === 'year') {
@@ -31,11 +71,9 @@ export const calculateParkingDates = (packageKey, customStart = null, packagesLi
     };
   }
 
-  const startDate = customStart || todayStr;
+  const startDate = (customStart && /^\d{4}-\d{2}-\d{2}$/.test(customStart)) ? customStart : todayStr;
   const months = Number(pkg.months_count || pkg.months) || (packageKey === 'quarter' ? 3 : packageKey === 'term' ? 5 : 1);
-  const d = new Date(startDate);
-  d.setMonth(d.getMonth() + months);
-  const endDate = d.toISOString().split('T')[0];
+  const endDate = addMonthsToDateStr(startDate, months) || todayStr;
   const fee = Number(pkg.fee_amount || pkg.fee) || (months * 50000);
 
   return {
@@ -459,7 +497,7 @@ export default function AdminParking() {
       "Biển Số Xe": item.license_plate,
       "Loại Xe": item.vehicle_type,
       "Màu Xe": item.vehicle_color || "",
-      "Gói Đăng Ký": item.package_type === 'month' ? 'Tháng' : item.package_type === 'term' ? 'Học kỳ' : 'Cả năm',
+      "Gói Đăng Ký": getPackageLabel(item.package_type, packages),
       "Ngày Bắt Đầu": item.start_date,
       "Ngày Kết Thúc": item.end_date,
       "Lệ Phí (VNĐ)": item.fee_amount,
@@ -469,7 +507,7 @@ export default function AdminParking() {
     const worksheet = XLSX.utils.json_to_sheet(dataToExport);
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, "DanhSachXeMáy");
-    XLSX.writeFile(workbook, `1-Danh_Sach_Xe_May_Hoc_Sinh_${new Date().toISOString().split('T')[0]}.xlsx`);
+    XLSX.writeFile(workbook, `1-Danh_Sach_Xe_May_Hoc_Sinh_${getLocalTodayStr()}.xlsx`);
   };
 
   const handleExportWord = async () => {
@@ -546,7 +584,8 @@ export default function AdminParking() {
   const handleOpenEdit = (item) => {
     let ticket = { ...item };
     if (ticket.package_type === 'year') {
-      if (!ticket.start_date || ticket.start_date !== '2026-11-01' || ticket.end_date !== '2027-05-31') {
+      const isLegacyBrokenYear = !ticket.start_date || !ticket.end_date || (ticket.start_date === '2026-08-27' && ticket.end_date === '2026-09-27');
+      if (isLegacyBrokenYear) {
         const calc = calculateParkingDates('year', null, packages);
         ticket.start_date = calc.start_date;
         ticket.end_date = calc.end_date;
@@ -566,17 +605,43 @@ export default function AdminParking() {
 
   const handleSaveEdit = async (e) => {
     e.preventDefault();
+    if (!editingTicket) return;
+
+    const cleanName = String(editingTicket.student_name || '').trim();
+    const cleanClass = String(editingTicket.student_class || '').trim().toUpperCase();
+    const cleanPlate = String(editingTicket.license_plate || '').trim().toUpperCase();
+    const cleanColor = String(editingTicket.vehicle_color || '').trim();
+    const startDate = editingTicket.start_date;
+    const endDate = editingTicket.end_date;
+
+    if (!cleanName || !cleanClass || !cleanPlate) {
+      alert("Vui lòng nhập đầy đủ Họ tên, Lớp và Biển số xe!");
+      return;
+    }
+    if (!startDate || !endDate || endDate < startDate) {
+      alert("Ngày kết thúc không hợp lệ (không được nhỏ hơn Ngày bắt đầu)!");
+      return;
+    }
+
     try {
       const dbClient = supabaseAdmin || supabase;
+      const todayStr = getLocalTodayStr();
+      const nextStatus = (editingTicket.status !== 'blocked' && endDate >= todayStr)
+        ? 'active'
+        : (editingTicket.status || 'active');
+
       const updatePayload = {
-        student_name: editingTicket.student_name,
-        student_class: editingTicket.student_class,
-        license_plate: editingTicket.license_plate,
+        student_name: cleanName,
+        student_class: cleanClass,
+        grade_level: inferGradeLevel(cleanClass, editingTicket.grade_level),
+        license_plate: cleanPlate,
         vehicle_type: editingTicket.vehicle_type,
+        vehicle_color: cleanColor,
         package_type: editingTicket.package_type,
-        start_date: editingTicket.start_date,
-        end_date: editingTicket.end_date,
-        fee_amount: Number(editingTicket.fee_amount) || 0
+        start_date: startDate,
+        end_date: endDate,
+        fee_amount: Number(editingTicket.fee_amount) || 0,
+        status: nextStatus
       };
 
       let query = dbClient
@@ -587,15 +652,21 @@ export default function AdminParking() {
         query = query.eq('id', editingTicket.id);
       } else if (editingTicket.ticket_code) {
         query = query.eq('ticket_code', editingTicket.ticket_code);
+      } else {
+        alert("Không xác định được mã vé để cập nhật!");
+        return;
       }
 
       const { data, error } = await query.select();
 
       if (error) throw error;
 
-      const updatedRecord = (data && data.length > 0)
-        ? data[0]
-        : { ...editingTicket, ...updatePayload };
+      if (!data || data.length === 0) {
+        alert("Cảnh báo: Không tìm thấy bản ghi hoặc thiếu quyền ghi vào cơ sở dữ liệu (RLS). Thay đổi chưa được lưu trên máy chủ!");
+        return;
+      }
+
+      const updatedRecord = data[0];
 
       // Đồng thời cập nhật đồng bộ sang Supabase 1 nếu có cấu hình Dual
       try {
@@ -612,7 +683,7 @@ export default function AdminParking() {
         return i;
       }));
       
-      const changes = `Admin sửa vé: Tên(${updatedRecord.student_name}), Lớp(${updatedRecord.student_class}), Biển số(${updatedRecord.license_plate}), Loại xe(${updatedRecord.vehicle_type}), Gói(${updatedRecord.package_type}), Thời hạn(${updatedRecord.start_date} đến ${updatedRecord.end_date}), Phí(${updatedRecord.fee_amount})`;
+      const changes = `Admin sửa vé: Tên(${updatedRecord.student_name}), Lớp(${updatedRecord.student_class}), Khối(${updatedRecord.grade_level}), Biển số(${updatedRecord.license_plate}), Màu(${updatedRecord.vehicle_color || '-'}), Loại xe(${updatedRecord.vehicle_type}), Gói(${updatedRecord.package_type}), Thời hạn(${updatedRecord.start_date} đến ${updatedRecord.end_date}), Phí(${updatedRecord.fee_amount})`;
       await logActivity('parking', updatedRecord.id || editingTicket.id, updatedRecord.ticket_code || editingTicket.ticket_code, 'UPDATE', 'admin', changes);
 
       setShowEditModal(false);
@@ -1002,7 +1073,7 @@ export default function AdminParking() {
                         </td>
                         <td style={{ padding: '10px', color: '#475569' }}>{item.vehicle_type}</td>
                         <td style={{ padding: '10px', fontWeight: 'bold', color: '#b45309' }}>
-                          {item.package_type === 'month' ? 'Tháng (1 thg)' : item.package_type === 'quarter' ? 'Quý (3 thg)' : item.package_type === 'term' ? 'Học kỳ (5 thg)' : 'Cả năm (7 thg)'}
+                          {getPackageLabel(item.package_type, packages)}
                         </td>
                         <td style={{ padding: '10px', fontSize: '12.5px', color: '#64748b' }}>
                           Từ {item.start_date} <br />Đến {item.end_date}
@@ -1419,7 +1490,43 @@ export default function AdminParking() {
                   </select>
                 </div>
                 <div style={{ gridColumn: '1 / -1' }}>
-                  <label style={styles.label}>Gói đăng ký (*)</label>
+                  <label style={styles.label}>Màu xe</label>
+                  <input
+                    type="text"
+                    placeholder="VD: Đen nhám, Trắng đỏ..."
+                    value={editingTicket.vehicle_color || ''}
+                    onChange={e => setEditingTicket({ ...editingTicket, vehicle_color: e.target.value })}
+                    style={styles.input}
+                  />
+                </div>
+                <div style={{ gridColumn: '1 / -1' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                    <label style={{ ...styles.label, marginBottom: 0 }}>Gói đăng ký (*)</label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const calc = calculateParkingDates(editingTicket.package_type, null, packages);
+                        setEditingTicket({
+                          ...editingTicket,
+                          start_date: calc.start_date,
+                          end_date: calc.end_date,
+                          fee_amount: calc.fee_amount
+                        });
+                      }}
+                      style={{
+                        border: '1px solid #cbd5e1',
+                        backgroundColor: '#f8fafc',
+                        color: '#0369a1',
+                        borderRadius: '6px',
+                        padding: '3px 8px',
+                        fontSize: '11.5px',
+                        fontWeight: 'bold',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      🔄 Đặt lại ngày &amp; phí chuẩn gói
+                    </button>
+                  </div>
                   <select 
                     value={editingTicket.package_type} 
                     onChange={e => {
@@ -1445,7 +1552,7 @@ export default function AdminParking() {
                     </div>
                   ) : (
                     <div style={{ marginTop: '8px', padding: '8px 12px', backgroundColor: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '8px', fontSize: '12.5px', color: '#166534', lineHeight: 1.4 }}>
-                      📅 <strong>Thời hạn áp dụng:</strong> Tự động tính từ ngày hiện tại ({new Date().toISOString().split('T')[0]}). Thầy cô có thể tùy chỉnh ngày bên dưới nếu muốn.
+                      📅 <strong>Thời hạn áp dụng:</strong> Tự động tính từ ngày hiện tại ({getLocalTodayStr()}). Thầy cô có thể tùy chỉnh ngày bên dưới nếu muốn.
                     </div>
                   )}
                 </div>
@@ -1458,6 +1565,10 @@ export default function AdminParking() {
                     value={editingTicket.start_date || ''} 
                     onChange={e => {
                       const newStart = e.target.value;
+                      if (!newStart) {
+                        setEditingTicket({ ...editingTicket, start_date: '' });
+                        return;
+                      }
                       const calc = calculateParkingDates(editingTicket.package_type, newStart, packages);
                       setEditingTicket({
                         ...editingTicket,
