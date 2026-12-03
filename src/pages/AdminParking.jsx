@@ -58,6 +58,103 @@ const getPackageLabel = (packageType, packagesList = []) => {
   }
 };
 
+const normalizeIdentityText = (val) => String(val || '').trim().toLowerCase().replace(/\s+/g, ' ');
+
+const normalizeLicensePlate = (plate) => {
+  const clean = String(plate || '').trim().toUpperCase().replace(/[\s.-]/g, '');
+  if (!clean || clean.startsWith('TEM')) return '';
+  return clean;
+};
+
+const PLACEHOLDER_PLATES = new Set(['KOCO', 'KHONGCO', '00000', '88888', 'XEDIEN', 'XEDAP', 'CHUACO']);
+
+const analyzeDuplicateRegistrations = (list = [], includeArchived = false) => {
+  const activeItems = includeArchived ? list : list.filter(i => i.status !== 'archived');
+
+  // 1. Gom nhóm theo Học sinh (Ưu tiên gộp chung cả trùng Mã HS và trùng Họ tên + Lớp)
+  const studentGroupsMap = new Map();
+  const codeToGroupKey = new Map();
+  const nameClassToGroupKey = new Map();
+
+  for (const item of activeItems) {
+    const codeKey = normalizeIdentityText(item.student_code);
+    const nameKey = normalizeIdentityText(item.student_name);
+    const classKey = normalizeIdentityText(item.student_class);
+    const ncKey = nameKey ? `${nameKey}|${classKey}` : '';
+
+    let groupKey = (codeKey && codeToGroupKey.get(codeKey)) || (ncKey && nameClassToGroupKey.get(ncKey));
+    if (!groupKey) {
+      groupKey = codeKey ? `code:${codeKey}` : `nc:${ncKey || item.id}`;
+      studentGroupsMap.set(groupKey, {
+        groupKey,
+        type: 'student',
+        title: item.student_name || 'Chưa rõ tên',
+        subtitle: `Lớp ${item.student_class || '-'} • Mã HS: ${item.student_code || 'Chưa có'}`,
+        reasonSet: new Set(),
+        items: []
+      });
+    }
+
+    const group = studentGroupsMap.get(groupKey);
+    if (codeKey) {
+      if (codeToGroupKey.has(codeKey)) group.reasonSet.add('Trùng Mã HS');
+      codeToGroupKey.set(codeKey, groupKey);
+    }
+    if (ncKey) {
+      if (nameClassToGroupKey.has(ncKey)) group.reasonSet.add('Trùng Họ tên + Lớp');
+      nameClassToGroupKey.set(ncKey, groupKey);
+    }
+    group.items.push(item);
+  }
+
+  const studentDuplicates = Array.from(studentGroupsMap.values())
+    .filter(g => g.items.length > 1)
+    .map(g => {
+      const sorted = [...g.items].sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
+      return {
+        ...g,
+        reasons: Array.from(g.reasonSet),
+        items: sorted
+      };
+    })
+    .sort((a, b) => b.items.length - a.items.length);
+
+  // 2. Gom nhóm theo Biển số xe
+  const plateGroupsMap = new Map();
+  for (const item of activeItems) {
+    const plateKey = normalizeLicensePlate(item.license_plate);
+    if (!plateKey) continue;
+    if (!plateGroupsMap.has(plateKey)) {
+      plateGroupsMap.set(plateKey, {
+        groupKey: `plate:${plateKey}`,
+        type: 'plate',
+        title: `Biển số: ${item.license_plate}`,
+        subtitle: PLACEHOLDER_PLATES.has(plateKey)
+          ? '⚠️ Biển số nhập đại / không hợp lệ (nhiều HS nhập giống nhau)'
+          : 'Nhiều vé đang dùng chung biển số này',
+        isPlaceholder: PLACEHOLDER_PLATES.has(plateKey),
+        reasons: [PLACEHOLDER_PLATES.has(plateKey) ? 'Biển số nhập chung/không chuẩn' : 'Trùng Biển số xe'],
+        items: []
+      });
+    }
+    plateGroupsMap.get(plateKey).items.push(item);
+  }
+
+  const plateDuplicates = Array.from(plateGroupsMap.values())
+    .filter(g => g.items.length > 1)
+    .map(g => ({
+      ...g,
+      items: [...g.items].sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0))
+    }))
+    .sort((a, b) => b.items.length - a.items.length);
+
+  return {
+    studentDuplicates,
+    plateDuplicates,
+    totalExtraTickets: studentDuplicates.reduce((sum, g) => sum + (g.items.length - 1), 0)
+  };
+};
+
 export const calculateParkingDates = (packageKey, customStart = null, packagesList = []) => {
   const todayStr = getLocalTodayStr();
   const pkg = (packagesList || []).find(p => (p.package_key || p.key) === packageKey) || {};
@@ -117,6 +214,11 @@ export default function AdminParking() {
   const [showEditModal, setShowEditModal] = useState(false);
   const [editingTicket, setEditingTicket] = useState(null);
 
+  // Duplicate Check State
+  const [dupFilterType, setDupFilterType] = useState('student'); // 'student' | 'plate' | 'all'
+  const [dupIncludeArchived, setDupIncludeArchived] = useState(false);
+  const [dupSearch, setDupSearch] = useState('');
+
   // History Modal State
   const [showHistoryModal, setShowHistoryModal] = useState(false);
   const [ticketHistory, setTicketHistory] = useState([]);
@@ -137,8 +239,26 @@ export default function AdminParking() {
   async function fetchData() {
     setLoading(true);
     try {
+      const fetchAllParking = async () => {
+        let allRows = [];
+        let from = 0;
+        while (true) {
+          const { data, error } = await supabase
+            .from('cbq_parking_registrations')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .range(from, from + 999);
+          if (error) return { data: allRows.length > 0 ? allRows : null, error };
+          if (!data || data.length === 0) break;
+          allRows = allRows.concat(data);
+          if (data.length < 1000) break;
+          from += 1000;
+        }
+        return { data: allRows, error: null };
+      };
+
       const [parkingRes, pkgRes] = await Promise.all([
-        supabase.from('cbq_parking_registrations').select('*').order('created_at', { ascending: false }),
+        fetchAllParking(),
         supabase.from('cbq_parking_packages').select('*').order('sort_order', { ascending: true })
       ]);
 
@@ -319,6 +439,104 @@ export default function AdminParking() {
     pkgTerm: activeList.filter(i => i.package_type === 'term').length,
     pkgYear: activeList.filter(i => i.package_type === 'year').length,
     totalFees: activeList.reduce((acc, curr) => acc + (Number(curr.fee_amount) || 0), 0)
+  };
+
+  const duplicateAnalysis = analyzeDuplicateRegistrations(parkingList, dupIncludeArchived);
+
+  const visibleDuplicateGroups = (
+    dupFilterType === 'student'
+      ? duplicateAnalysis.studentDuplicates
+      : dupFilterType === 'plate'
+        ? duplicateAnalysis.plateDuplicates
+        : [...duplicateAnalysis.studentDuplicates, ...duplicateAnalysis.plateDuplicates]
+  ).filter(group => {
+    if (!dupSearch.trim()) return true;
+    const q = dupSearch.trim().toLowerCase();
+    return (
+      group.title?.toLowerCase().includes(q) ||
+      group.subtitle?.toLowerCase().includes(q) ||
+      group.items.some(i =>
+        i.ticket_code?.toLowerCase().includes(q) ||
+        i.student_name?.toLowerCase().includes(q) ||
+        i.student_class?.toLowerCase().includes(q) ||
+        i.license_plate?.toLowerCase().includes(q) ||
+        i.student_code?.toLowerCase().includes(q)
+      )
+    );
+  });
+
+  const handleArchiveTicketsByIds = async (ids, confirmMsg, logNote) => {
+    if (!ids || ids.length === 0) return;
+    if (!window.confirm(confirmMsg)) return;
+    try {
+      const dbClient = supabaseAdmin || supabase;
+      const { data, error } = await dbClient
+        .from('cbq_parking_registrations')
+        .update({ status: 'archived' })
+        .in('id', ids)
+        .select();
+      if (error) throw error;
+      if (!data || data.length === 0) {
+        alert("Cảnh báo: Không cập nhật được bản ghi nào trên máy chủ (kiểm tra quyền RLS).");
+        return;
+      }
+      const archivedSet = new Set(data.map(d => d.id));
+      setParkingList(prev => prev.map(i => archivedSet.has(i.id) ? { ...i, status: 'archived' } : i));
+      await logActivity('parking', ids[0], `${ids.length} vé`, 'UPDATE', 'admin', logNote);
+      alert(`Đã chuyển ${data.length} vé sang Lưu trữ thành công!`);
+    } catch (err) {
+      alert("Lỗi khi lưu trữ vé: " + err.message);
+    }
+  };
+
+  const handleArchiveDuplicateExtras = async (group) => {
+    if (!group || group.items.length < 2) return;
+    const keepItem = group.items[0];
+    const extraIds = group.items.slice(1).filter(i => i.status !== 'archived').map(i => i.id);
+    if (extraIds.length === 0) {
+      alert("Các vé dư trong nhóm này đều đã được lưu trữ.");
+      return;
+    }
+    await handleArchiveTicketsByIds(
+      extraIds,
+      `Giữ lại vé mới nhất (${keepItem.ticket_code} - ${keepItem.license_plate}) và chuyển ${extraIds.length} vé đăng ký trùng cũ hơn của "${group.title}" vào Lưu trữ?`,
+      `Admin xử lý trùng: giữ ${keepItem.ticket_code}, lưu trữ ${extraIds.length} vé cũ`
+    );
+  };
+
+  const handleExportDuplicatesExcel = () => {
+    const rows = [];
+    visibleDuplicateGroups.forEach((group, gIdx) => {
+      group.items.forEach((item, idx) => {
+        rows.push({
+          "Nhóm Trùng": `#${gIdx + 1} - ${group.title}`,
+          "Lý Do Trùng": (group.reasons || []).join(', '),
+          "Thứ Tự": idx === 0 ? 'Mới nhất (Nên giữ)' : `Vé trùng #${idx + 1}`,
+          "Mã Thẻ Xe": item.ticket_code,
+          "Mã HS": item.student_code || '',
+          "Họ và Tên": item.student_name,
+          "Lớp": item.student_class,
+          "Biển Số Xe": item.license_plate,
+          "Loại Xe": item.vehicle_type,
+          "Gói Đăng Ký": getPackageLabel(item.package_type, packages),
+          "Ngày Bắt Đầu": item.start_date,
+          "Ngày Kết Thúc": item.end_date,
+          "Lệ Phí (VNĐ)": item.fee_amount,
+          "Trạng Thái": item.status === 'blocked' ? 'Bị khóa' : item.status === 'archived' ? 'Đã lưu trữ' : 'Đang hoạt động',
+          "Thời Gian Đăng Ký": item.created_at ? new Date(item.created_at).toLocaleString('vi-VN') : ''
+        });
+      });
+    });
+
+    if (rows.length === 0) {
+      alert("Không có dữ liệu trùng lặp để xuất!");
+      return;
+    }
+
+    const worksheet = XLSX.utils.json_to_sheet(rows);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "VeXeTrungLap");
+    XLSX.writeFile(workbook, `1-Danh_Sach_Ve_Xe_Trung_Lap_${getLocalTodayStr()}.xlsx`);
   };
 
   const classStats = uniqueClasses.map(cls => ({
@@ -941,11 +1159,59 @@ export default function AdminParking() {
         >
           <ShieldCheck size={16} /> 🔍 Trạm Kiểm Soát Check-in Cổng Xe
         </button>
+        <button 
+          onClick={() => setActiveTab('duplicates')} 
+          style={{
+            ...styles.tabBtn,
+            backgroundColor: activeTab === 'duplicates' ? '#b91c1c' : (duplicateAnalysis.studentDuplicates.length > 0 ? '#fef2f2' : '#ffffff'),
+            color: activeTab === 'duplicates' ? '#ffffff' : (duplicateAnalysis.studentDuplicates.length > 0 ? '#b91c1c' : '#334155'),
+            border: duplicateAnalysis.studentDuplicates.length > 0 && activeTab !== 'duplicates' ? '1.5px solid #fca5a5' : 'none'
+          }}
+        >
+          <AlertTriangle size={16} /> ⚠️ Kiểm Tra Trùng Lặp ({duplicateAnalysis.studentDuplicates.length})
+        </button>
       </div>
 
       {/* ==================== TAB 1: LIST & PRINT ==================== */}
       {activeTab === 'list' && (
         <>
+          {duplicateAnalysis.studentDuplicates.length > 0 && (
+            <div className="no-print" style={{
+              marginBottom: '1rem',
+              padding: '12px 16px',
+              borderRadius: '12px',
+              backgroundColor: '#fef2f2',
+              border: '1px solid #fecaca',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '10px'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', color: '#991b1b', fontSize: '13.5px' }}>
+                <AlertTriangle size={20} color="#dc2626" />
+                <span>
+                  Phát hiện <strong>{duplicateAnalysis.studentDuplicates.length} học sinh</strong> đăng ký nhiều lần (dư <strong>{duplicateAnalysis.totalExtraTickets}</strong> vé) và <strong>{duplicateAnalysis.plateDuplicates.length}</strong> biển số trùng lặp.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('duplicates')}
+                style={{
+                  padding: '7px 14px',
+                  borderRadius: '8px',
+                  border: 'none',
+                  backgroundColor: '#dc2626',
+                  color: '#ffffff',
+                  fontWeight: 'bold',
+                  fontSize: '12.5px',
+                  cursor: 'pointer'
+                }}
+              >
+                Kiểm Tra &amp; Xử Lý Ngay ➔
+              </button>
+            </div>
+          )}
           {/* STATISTICS CARDS PANEL */}
           <div style={styles.statsGrid} className="no-print">
             <div style={styles.statCard}>
@@ -1411,6 +1677,244 @@ export default function AdminParking() {
                 </div>
               )}
             </div>
+          )}
+        </div>
+      )}
+
+      {/* ==================== TAB 5: DUPLICATE CHECK ==================== */}
+      {activeTab === 'duplicates' && (
+        <div className="no-print" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          {/* Summary cards */}
+          <div style={styles.statsGrid}>
+            <div style={{ ...styles.statCard, borderLeft: '4px solid #dc2626' }}>
+              <div style={styles.statLabel}>HỌC SINH ĐĂNG KÝ NHIỀU LẦN</div>
+              <div style={{ fontSize: '26px', fontWeight: '900', color: '#dc2626' }}>
+                {duplicateAnalysis.studentDuplicates.length} <span style={{ fontSize: '13px', fontWeight: 'normal', color: '#64748b' }}>học sinh</span>
+              </div>
+              <div style={styles.statSub}>Trùng Mã HS hoặc Họ tên + Lớp</div>
+            </div>
+            <div style={{ ...styles.statCard, borderLeft: '4px solid #ea580c' }}>
+              <div style={styles.statLabel}>SỐ VÉ DƯ THỪA CẦN RÀ SOÁT</div>
+              <div style={{ fontSize: '26px', fontWeight: '900', color: '#ea580c' }}>
+                {duplicateAnalysis.totalExtraTickets} <span style={{ fontSize: '13px', fontWeight: 'normal', color: '#64748b' }}>vé</span>
+              </div>
+              <div style={styles.statSub}>Có thể giữ vé mới nhất &amp; lưu trữ vé cũ</div>
+            </div>
+            <div style={{ ...styles.statCard, borderLeft: '4px solid #d97706' }}>
+              <div style={styles.statLabel}>BIỂN SỐ XE TRÙNG LẶP</div>
+              <div style={{ fontSize: '26px', fontWeight: '900', color: '#d97706' }}>
+                {duplicateAnalysis.plateDuplicates.length} <span style={{ fontSize: '13px', fontWeight: 'normal', color: '#64748b' }}>biển số</span>
+              </div>
+              <div style={styles.statSub}>Bao gồm xe đi chung hoặc nhập đại</div>
+            </div>
+          </div>
+
+          {/* Filter & Action Toolbar */}
+          <div className="glass" style={{ padding: '1rem 1.2rem', borderRadius: '1rem', backgroundColor: 'white', display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+              <button
+                type="button"
+                onClick={() => setDupFilterType('student')}
+                style={{
+                  padding: '8px 14px',
+                  borderRadius: '8px',
+                  border: '1px solid #cbd5e1',
+                  backgroundColor: dupFilterType === 'student' ? '#dc2626' : '#f8fafc',
+                  color: dupFilterType === 'student' ? '#ffffff' : '#334155',
+                  fontWeight: 'bold',
+                  fontSize: '13px',
+                  cursor: 'pointer'
+                }}
+              >
+                👤 Trùng Học Sinh ({duplicateAnalysis.studentDuplicates.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setDupFilterType('plate')}
+                style={{
+                  padding: '8px 14px',
+                  borderRadius: '8px',
+                  border: '1px solid #cbd5e1',
+                  backgroundColor: dupFilterType === 'plate' ? '#d97706' : '#f8fafc',
+                  color: dupFilterType === 'plate' ? '#ffffff' : '#334155',
+                  fontWeight: 'bold',
+                  fontSize: '13px',
+                  cursor: 'pointer'
+                }}
+              >
+                🪪 Trùng Biển Số ({duplicateAnalysis.plateDuplicates.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setDupFilterType('all')}
+                style={{
+                  padding: '8px 14px',
+                  borderRadius: '8px',
+                  border: '1px solid #cbd5e1',
+                  backgroundColor: dupFilterType === 'all' ? '#0284c7' : '#f8fafc',
+                  color: dupFilterType === 'all' ? '#ffffff' : '#334155',
+                  fontWeight: 'bold',
+                  fontSize: '13px',
+                  cursor: 'pointer'
+                }}
+              >
+                📋 Tất cả ({duplicateAnalysis.studentDuplicates.length + duplicateAnalysis.plateDuplicates.length})
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', backgroundColor: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '7px 10px', minWidth: '220px' }}>
+                <Search size={16} color="#64748b" />
+                <input
+                  type="text"
+                  placeholder="Tìm tên HS, lớp, mã vé, biển số..."
+                  value={dupSearch}
+                  onChange={e => setDupSearch(e.target.value)}
+                  style={{ border: 'none', outline: 'none', background: 'transparent', width: '100%', fontSize: '13px' }}
+                />
+              </div>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12.5px', color: '#475569', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={dupIncludeArchived}
+                  onChange={e => setDupIncludeArchived(e.target.checked)}
+                />
+                Gồm cả vé đã lưu trữ
+              </label>
+              <button
+                type="button"
+                onClick={handleExportDuplicatesExcel}
+                style={{ padding: '8px 14px', borderRadius: '8px', border: 'none', backgroundColor: '#166534', color: '#ffffff', fontWeight: 'bold', fontSize: '12.5px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
+              >
+                <Download size={15} /> Xuất Excel Trùng Lặp
+              </button>
+            </div>
+          </div>
+
+          {/* Duplicate Groups List */}
+          {visibleDuplicateGroups.length === 0 ? (
+            <div className="glass" style={{ padding: '3rem', textAlign: 'center', borderRadius: '1rem', backgroundColor: 'white', color: '#166534' }}>
+              <CheckCircle2 size={44} style={{ marginBottom: '10px' }} />
+              <div style={{ fontSize: '17px', fontWeight: 'bold' }}>Không có trường hợp đăng ký trùng lặp nào!</div>
+              <div style={{ fontSize: '13.5px', color: '#64748b', marginTop: '4px' }}>Tất cả dữ liệu trong phạm vi đang chọn đều hợp lệ.</div>
+            </div>
+          ) : (
+            visibleDuplicateGroups.map(group => (
+              <div key={group.groupKey} className="glass" style={{ padding: '1.2rem', borderRadius: '1rem', backgroundColor: 'white', border: '1px solid #fecaca' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '12px', paddingBottom: '10px', borderBottom: '1px solid #f1f5f9' }}>
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: '16px', fontWeight: '800', color: '#1e293b' }}>{group.title}</span>
+                      <span style={{ fontSize: '11.5px', fontWeight: 'bold', padding: '2px 8px', borderRadius: '999px', backgroundColor: '#fee2e2', color: '#b91c1c' }}>
+                        {group.items.length} vé
+                      </span>
+                      {(group.reasons || []).map((r, rIdx) => (
+                        <span key={rIdx} style={{ fontSize: '11px', fontWeight: '600', padding: '2px 8px', borderRadius: '6px', backgroundColor: '#fff7ed', color: '#c2410c', border: '1px solid #fed7aa' }}>
+                          {r}
+                        </span>
+                      ))}
+                    </div>
+                    <div style={{ fontSize: '12.5px', color: '#64748b', marginTop: '3px' }}>{group.subtitle}</div>
+                  </div>
+
+                  {group.type === 'student' && (
+                    <button
+                      type="button"
+                      onClick={() => handleArchiveDuplicateExtras(group)}
+                      style={{
+                        padding: '7px 12px',
+                        borderRadius: '8px',
+                        border: '1px solid #f59e0b',
+                        backgroundColor: '#fffbeb',
+                        color: '#b45309',
+                        fontWeight: 'bold',
+                        fontSize: '12px',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '6px'
+                      }}
+                    >
+                      <Archive size={14} /> Giữ vé mới nhất &amp; Lưu trữ vé cũ
+                    </button>
+                  )}
+                </div>
+
+                <div style={{ overflowX: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                    <thead>
+                      <tr style={{ backgroundColor: '#f8fafc', textAlign: 'left', color: '#475569' }}>
+                        <th style={{ padding: '8px' }}>Mã Vé</th>
+                        <th style={{ padding: '8px' }}>Học Sinh &amp; Lớp</th>
+                        <th style={{ padding: '8px' }}>Biển Số</th>
+                        <th style={{ padding: '8px' }}>Gói &amp; Thời Hạn</th>
+                        <th style={{ padding: '8px' }}>Lệ Phí</th>
+                        <th style={{ padding: '8px' }}>Ngày ĐK</th>
+                        <th style={{ padding: '8px', textAlign: 'right' }}>Xử Lý</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {group.items.map((item, idx) => (
+                        <tr key={item.id || item.ticket_code} style={{ borderTop: '1px solid #f1f5f9', backgroundColor: idx === 0 ? '#f0fdf4' : 'transparent' }}>
+                          <td style={{ padding: '8px', fontWeight: 'bold', color: '#0284c7' }}>
+                            {item.ticket_code}
+                            {idx === 0 && (
+                              <span style={{ marginLeft: '6px', fontSize: '10px', backgroundColor: '#16a34a', color: 'white', padding: '1px 6px', borderRadius: '4px' }}>
+                                MỚI NHẤT
+                              </span>
+                            )}
+                            {item.status === 'archived' && (
+                              <span style={{ marginLeft: '6px', fontSize: '10px', backgroundColor: '#64748b', color: 'white', padding: '1px 6px', borderRadius: '4px' }}>
+                                ĐÃ LƯU TRỮ
+                              </span>
+                            )}
+                            {item.status === 'blocked' && (
+                              <span style={{ marginLeft: '6px', fontSize: '10px', backgroundColor: '#dc2626', color: 'white', padding: '1px 6px', borderRadius: '4px' }}>
+                                BỊ KHÓA
+                              </span>
+                            )}
+                          </td>
+                          <td style={{ padding: '8px' }}>
+                            <strong>{item.student_name}</strong> ({item.student_class})
+                          </td>
+                          <td style={{ padding: '8px', fontWeight: 'bold', color: '#166534' }}>{item.license_plate}</td>
+                          <td style={{ padding: '8px', fontSize: '12px', color: '#475569' }}>
+                            <strong>{getPackageLabel(item.package_type, packages)}</strong>
+                            <div>{item.start_date} → {item.end_date}</div>
+                          </td>
+                          <td style={{ padding: '8px', fontWeight: 'bold', color: '#be123c' }}>
+                            {(Number(item.fee_amount) || 0).toLocaleString()} đ
+                          </td>
+                          <td style={{ padding: '8px', fontSize: '12px', color: '#64748b' }}>
+                            {item.created_at ? new Date(item.created_at).toLocaleString('vi-VN') : '-'}
+                          </td>
+                          <td style={{ padding: '8px', textAlign: 'right' }}>
+                            <div style={{ display: 'flex', gap: '5px', justifyContent: 'flex-end' }}>
+                              <button type="button" onClick={() => handleOpenEdit(item)} title="Sửa thông tin" style={{ padding: '5px 8px', borderRadius: '6px', border: '1px solid #0284c7', background: '#e0f2fe', color: '#0284c7', cursor: 'pointer' }}>
+                                <Edit3 size={13} />
+                              </button>
+                              {item.status !== 'archived' && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleArchiveTicketsByIds([item.id], `Chuyển vé ${item.ticket_code} của ${item.student_name} vào Lưu trữ?`, `Admin lưu trữ vé trùng ${item.ticket_code}`)}
+                                  title="Lưu trữ vé này"
+                                  style={{ padding: '5px 8px', borderRadius: '6px', border: '1px solid #f59e0b', background: '#fffbeb', color: '#b45309', cursor: 'pointer' }}
+                                >
+                                  <Archive size={13} />
+                                </button>
+                              )}
+                              <button type="button" onClick={() => handleDeleteItem(item)} title="Xóa vĩnh viễn" style={{ padding: '5px 8px', borderRadius: '6px', border: '1px solid #fca5a5', background: '#fef2f2', color: '#ef4444', cursor: 'pointer' }}>
+                                <Trash2 size={13} />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ))
           )}
         </div>
       )}
