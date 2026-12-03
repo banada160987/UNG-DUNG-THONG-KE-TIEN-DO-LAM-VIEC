@@ -58,6 +58,22 @@ const getPackageLabel = (packageType, packagesList = []) => {
   }
 };
 
+const batchUpdateParkingByIds = async (dbClient, ids, payload, chunkSize = 50) => {
+  const validIds = Array.from(new Set((ids || []).filter(Boolean)));
+  const updatedRows = [];
+  for (let i = 0; i < validIds.length; i += chunkSize) {
+    const chunk = validIds.slice(i, i + chunkSize);
+    const { data, error } = await dbClient
+      .from('cbq_parking_registrations')
+      .update(payload)
+      .in('id', chunk)
+      .select();
+    if (error) throw error;
+    if (data && data.length > 0) updatedRows.push(...data);
+  }
+  return updatedRows;
+};
+
 const normalizeIdentityText = (val) => String(val || '').trim().toLowerCase().replace(/\s+/g, ' ');
 
 const normalizeLicensePlate = (plate) => {
@@ -399,16 +415,11 @@ export default function AdminParking() {
     if (window.confirm(`Bạn có chắc muốn chuyển ${expiredIds.length} vé đã hết hạn vào Lưu trữ? Các vé này sẽ được cất đi và không hiển thị ở danh sách chính nữa.`)) {
       try {
         const dbClient = supabaseAdmin || supabase;
-        const { error } = await dbClient
-          .from('cbq_parking_registrations')
-          .update({ status: 'archived' })
-          .in('id', expiredIds);
-        
-        if (error) throw error;
+        await batchUpdateParkingByIds(dbClient, expiredIds, { status: 'archived' });
         alert("Lưu trữ thành công!");
         fetchData();
       } catch (err) {
-        alert("Lỗi lưu trữ: " + err.message);
+        alert("Lỗi lưu trữ: " + (err.message || 'Không rõ nguyên nhân'));
       }
     }
   };
@@ -482,12 +493,7 @@ export default function AdminParking() {
     if (!window.confirm(confirmMsg)) return;
     try {
       const dbClient = supabaseAdmin || supabase;
-      const { data, error } = await dbClient
-        .from('cbq_parking_registrations')
-        .update({ status: 'archived' })
-        .in('id', ids)
-        .select();
-      if (error) throw error;
+      const data = await batchUpdateParkingByIds(dbClient, ids, { status: 'archived' });
       if (!data || data.length === 0) {
         alert("Cảnh báo: Không cập nhật được bản ghi nào trên máy chủ (kiểm tra quyền RLS).");
         return;
@@ -1000,31 +1006,15 @@ export default function AdminParking() {
       let updatedRows = [];
       if (bulkForm.activateIfValid && bulkForm.end_date >= todayStr) {
         if (nonBlockedIds.length > 0) {
-          const { data, error } = await dbClient
-            .from('cbq_parking_registrations')
-            .update({ ...basePayload, status: 'active' })
-            .in('id', nonBlockedIds)
-            .select();
-          if (error) throw error;
-          if (data) updatedRows = updatedRows.concat(data);
+          const rows = await batchUpdateParkingByIds(dbClient, nonBlockedIds, { ...basePayload, status: 'active' });
+          updatedRows = updatedRows.concat(rows);
         }
         if (blockedIds.length > 0) {
-          const { data, error } = await dbClient
-            .from('cbq_parking_registrations')
-            .update(basePayload)
-            .in('id', blockedIds)
-            .select();
-          if (error) throw error;
-          if (data) updatedRows = updatedRows.concat(data);
+          const rows = await batchUpdateParkingByIds(dbClient, blockedIds, basePayload);
+          updatedRows = updatedRows.concat(rows);
         }
       } else {
-        const { data, error } = await dbClient
-          .from('cbq_parking_registrations')
-          .update(basePayload)
-          .in('id', selectedTicketIds)
-          .select();
-        if (error) throw error;
-        if (data) updatedRows = data;
+        updatedRows = await batchUpdateParkingByIds(dbClient, selectedTicketIds, basePayload);
       }
 
       if (updatedRows.length === 0) {
