@@ -214,6 +214,18 @@ export default function AdminParking() {
   const [showEditModal, setShowEditModal] = useState(false);
   const [editingTicket, setEditingTicket] = useState(null);
 
+  // Bulk Selection & Bulk Update State
+  const [selectedTicketIds, setSelectedTicketIds] = useState([]);
+  const [showBulkUpdateModal, setShowBulkUpdateModal] = useState(false);
+  const [bulkUpdateLoading, setBulkUpdateLoading] = useState(false);
+  const [bulkForm, setBulkForm] = useState({
+    package_type: 'year',
+    start_date: '2026-11-01',
+    end_date: '2027-05-31',
+    fee_amount: 350000,
+    activateIfValid: true
+  });
+
   // Duplicate Check State
   const [dupFilterType, setDupFilterType] = useState('student'); // 'student' | 'plate' | 'all'
   const [dupIncludeArchived, setDupIncludeArchived] = useState(false);
@@ -912,6 +924,136 @@ export default function AdminParking() {
     }
   };
 
+  const toggleSelectTicket = (id) => {
+    if (!id) return;
+    setSelectedTicketIds(prev =>
+      prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
+    );
+  };
+
+  const filteredSelectableIds = filteredList.map(i => i.id).filter(Boolean);
+  const isAllFilteredSelected =
+    filteredSelectableIds.length > 0 &&
+    filteredSelectableIds.every(id => selectedTicketIds.includes(id));
+
+  const toggleSelectAllFiltered = () => {
+    if (isAllFilteredSelected) {
+      const filteredSet = new Set(filteredSelectableIds);
+      setSelectedTicketIds(prev => prev.filter(id => !filteredSet.has(id)));
+    } else {
+      setSelectedTicketIds(prev => Array.from(new Set([...prev, ...filteredSelectableIds])));
+    }
+  };
+
+  const handleOpenBulkUpdate = () => {
+    const targetIds = selectedTicketIds.length > 0 ? selectedTicketIds : filteredSelectableIds;
+    if (targetIds.length === 0) {
+      alert("Vui lòng chọn ít nhất 1 vé (hoặc lọc danh sách có vé) để cập nhật hàng loạt!");
+      return;
+    }
+    if (selectedTicketIds.length === 0) {
+      setSelectedTicketIds(targetIds);
+    }
+    const defaultPkg = packages.find(p => p.package_key === 'year') ? 'year' : (packages[0]?.package_key || 'month');
+    const calc = calculateParkingDates(defaultPkg, null, packages);
+    setBulkForm({
+      package_type: defaultPkg,
+      start_date: calc.start_date,
+      end_date: calc.end_date,
+      fee_amount: calc.fee_amount,
+      activateIfValid: true
+    });
+    setShowBulkUpdateModal(true);
+  };
+
+  const handleSaveBulkUpdate = async (e) => {
+    e.preventDefault();
+    if (selectedTicketIds.length === 0) {
+      alert("Chưa có vé nào được chọn!");
+      return;
+    }
+    if (!bulkForm.start_date || !bulkForm.end_date || bulkForm.end_date < bulkForm.start_date) {
+      alert("Ngày kết thúc không hợp lệ (không được nhỏ hơn Ngày bắt đầu)!");
+      return;
+    }
+    const pkgLabel = getPackageLabel(bulkForm.package_type, packages);
+    if (!window.confirm(`Xác nhận cập nhật hàng loạt ${selectedTicketIds.length} vé sang "${pkgLabel}" (${bulkForm.start_date} → ${bulkForm.end_date}, Phí: ${(Number(bulkForm.fee_amount) || 0).toLocaleString()} VNĐ)?`)) {
+      return;
+    }
+
+    setBulkUpdateLoading(true);
+    try {
+      const dbClient = supabaseAdmin || supabase;
+      const todayStr = getLocalTodayStr();
+      const basePayload = {
+        package_type: bulkForm.package_type,
+        start_date: bulkForm.start_date,
+        end_date: bulkForm.end_date,
+        fee_amount: Number(bulkForm.fee_amount) || 0
+      };
+
+      const selectedSet = new Set(selectedTicketIds);
+      const selectedItems = parkingList.filter(i => selectedSet.has(i.id));
+      const nonBlockedIds = selectedItems.filter(i => i.status !== 'blocked').map(i => i.id);
+      const blockedIds = selectedItems.filter(i => i.status === 'blocked').map(i => i.id);
+
+      let updatedRows = [];
+      if (bulkForm.activateIfValid && bulkForm.end_date >= todayStr) {
+        if (nonBlockedIds.length > 0) {
+          const { data, error } = await dbClient
+            .from('cbq_parking_registrations')
+            .update({ ...basePayload, status: 'active' })
+            .in('id', nonBlockedIds)
+            .select();
+          if (error) throw error;
+          if (data) updatedRows = updatedRows.concat(data);
+        }
+        if (blockedIds.length > 0) {
+          const { data, error } = await dbClient
+            .from('cbq_parking_registrations')
+            .update(basePayload)
+            .in('id', blockedIds)
+            .select();
+          if (error) throw error;
+          if (data) updatedRows = updatedRows.concat(data);
+        }
+      } else {
+        const { data, error } = await dbClient
+          .from('cbq_parking_registrations')
+          .update(basePayload)
+          .in('id', selectedTicketIds)
+          .select();
+        if (error) throw error;
+        if (data) updatedRows = data;
+      }
+
+      if (updatedRows.length === 0) {
+        alert("Cảnh báo: Không có vé nào được cập nhật trên máy chủ (kiểm tra quyền RLS).");
+        return;
+      }
+
+      const updatedMap = new Map(updatedRows.map(r => [r.id, r]));
+      setParkingList(prev => prev.map(item => updatedMap.has(item.id) ? { ...item, ...updatedMap.get(item.id) } : item));
+
+      await logActivity(
+        'parking',
+        selectedTicketIds[0],
+        `${updatedRows.length} vé`,
+        'BULK_UPDATE',
+        'admin',
+        `Admin cập nhật hàng loạt ${updatedRows.length} vé: Gói(${pkgLabel}), Thời hạn(${bulkForm.start_date} → ${bulkForm.end_date}), Phí(${basePayload.fee_amount})`
+      );
+
+      setShowBulkUpdateModal(false);
+      setSelectedTicketIds([]);
+      alert(`Đã cập nhật thành công ${updatedRows.length} vé!`);
+    } catch (err) {
+      alert("Lỗi khi cập nhật hàng loạt: " + err.message);
+    } finally {
+      setBulkUpdateLoading(false);
+    }
+  };
+
   const handleViewHistory = async (item) => {
     setShowHistoryModal(true);
     setLoadingHistory(true);
@@ -1291,11 +1433,14 @@ export default function AdminParking() {
 
             <select value={selectedPackage} onChange={e => setSelectedPackage(e.target.value)} style={styles.filterSelect}>
               <option value="ALL">Tất cả Gói thời hạn</option>
-              <option value="month">Gói Theo Tháng</option>
-              <option value="term">Gói Theo Học Kỳ</option>
-              <option value="year">Gói Cả Năm</option>
+              {packages.map(p => (
+                <option key={p.package_key || p.id} value={p.package_key}>{p.title}</option>
+              ))}
             </select>
 
+            <button type="button" onClick={handleOpenBulkUpdate} style={{ padding: '8px 16px', borderRadius: '8px', border: 'none', backgroundColor: '#7c3aed', color: 'white', fontWeight: 'bold', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <RefreshCw size={16} /> Cập Nhật Hàng Loạt ({selectedTicketIds.length > 0 ? selectedTicketIds.length : filteredList.length})
+            </button>
             <button onClick={handlePrintBulk} style={{ padding: '8px 16px', borderRadius: '8px', border: 'none', backgroundColor: '#0284c7', color: 'white', fontWeight: 'bold', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
               <Printer size={16} /> In {filteredList.length} Vé
             </button>
@@ -1303,6 +1448,41 @@ export default function AdminParking() {
               <Archive size={16} /> Chốt sổ (Lưu trữ vé cũ)
             </button>
           </div>
+
+          {selectedTicketIds.length > 0 && (
+            <div className="no-print" style={{
+              marginBottom: '1rem',
+              padding: '10px 16px',
+              borderRadius: '10px',
+              backgroundColor: '#f5f3ff',
+              border: '1.5px solid #c4b5fd',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '10px'
+            }}>
+              <div style={{ fontSize: '13.5px', color: '#5b21b6', fontWeight: 'bold' }}>
+                ✅ Đã chọn <strong>{selectedTicketIds.length}</strong> vé để thao tác hàng loạt
+              </div>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <button
+                  type="button"
+                  onClick={handleOpenBulkUpdate}
+                  style={{ padding: '7px 14px', borderRadius: '8px', border: 'none', backgroundColor: '#7c3aed', color: '#ffffff', fontWeight: 'bold', fontSize: '12.5px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px' }}
+                >
+                  <RefreshCw size={14} /> Đổi Gói / Giá Trị Hàng Loạt
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedTicketIds([])}
+                  style={{ padding: '7px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', backgroundColor: '#ffffff', color: '#475569', fontWeight: 'bold', fontSize: '12.5px', cursor: 'pointer' }}
+                >
+                  Bỏ chọn
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* DATA TABLE */}
           <div className="glass no-print" style={{ padding: '1.5rem', borderRadius: '1rem', backgroundColor: 'white' }}>
@@ -1315,6 +1495,15 @@ export default function AdminParking() {
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13.5px' }}>
                   <thead>
                     <tr style={{ borderBottom: '2px solid #e2e8f0', textAlign: 'left', background: '#f8fafc' }}>
+                      <th style={{ padding: '10px', width: '36px', textAlign: 'center' }}>
+                        <input
+                          type="checkbox"
+                          checked={isAllFilteredSelected}
+                          onChange={toggleSelectAllFiltered}
+                          title="Chọn / Bỏ chọn tất cả vé đang hiển thị"
+                          style={{ cursor: 'pointer', width: '15px', height: '15px' }}
+                        />
+                      </th>
                       <th style={{ padding: '10px' }}>Mã Thẻ</th>
                       <th style={{ padding: '10px' }}>Họ tên học sinh</th>
                       <th style={{ padding: '10px' }}>Lớp</th>
@@ -1328,7 +1517,15 @@ export default function AdminParking() {
                   </thead>
                   <tbody>
                     {filteredList.map((item, idx) => (
-                      <tr key={item.id || idx} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                      <tr key={item.id || idx} style={{ borderBottom: '1px solid #f1f5f9', backgroundColor: selectedTicketIds.includes(item.id) ? '#faf5ff' : 'transparent' }}>
+                        <td style={{ padding: '10px', textAlign: 'center' }}>
+                          <input
+                            type="checkbox"
+                            checked={selectedTicketIds.includes(item.id)}
+                            onChange={() => toggleSelectTicket(item.id)}
+                            style={{ cursor: 'pointer', width: '15px', height: '15px' }}
+                          />
+                        </td>
                         <td style={{ padding: '10px', fontWeight: 'bold', color: '#0284c7' }}>{item.ticket_code}</td>
                         <td style={{ padding: '10px', fontWeight: 'bold', color: '#1e293b' }}>{item.student_name}</td>
                         <td style={{ padding: '10px', fontWeight: 'bold', color: '#be123c' }}>{item.student_class}</td>
@@ -2110,6 +2307,123 @@ export default function AdminParking() {
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
                 <button type="button" onClick={() => setShowEditModal(false)} style={{ padding: '9px 18px', background: '#cbd5e1', border: 'none', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer' }}>Hủy</button>
                 <button type="submit" className="btn-primary" style={{ padding: '9px 24px', backgroundColor: '#0284c7' }}>Lưu Thay Đổi</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* BULK UPDATE TICKETS MODAL */}
+      {showBulkUpdateModal && (
+        <div style={styles.modalOverlay}>
+          <div style={styles.modalContent}>
+            <div style={styles.modalHeader}>
+              <h3 style={{ margin: 0, color: '#7c3aed', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <RefreshCw size={20} /> Cập Nhật Giá Trị Vé Hàng Loạt ({selectedTicketIds.length} vé)
+              </h3>
+              <button type="button" onClick={() => setShowBulkUpdateModal(false)} style={styles.closeBtn}>✕</button>
+            </div>
+            <form onSubmit={handleSaveBulkUpdate} style={{ padding: '20px' }}>
+              <div style={{ marginBottom: '16px', padding: '10px 12px', backgroundColor: '#f5f3ff', border: '1px solid #ddd6fe', borderRadius: '8px', fontSize: '13px', color: '#5b21b6' }}>
+                Thao tác này sẽ cập nhật đồng loạt <strong>Gói đăng ký, Thời hạn áp dụng và Lệ phí</strong> cho <strong>{selectedTicketIds.length} vé</strong> đang chọn.
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px', marginBottom: '18px' }}>
+                <div style={{ gridColumn: '1 / -1' }}>
+                  <label style={styles.label}>Chuyển sang Gói đăng ký (*)</label>
+                  <select
+                    value={bulkForm.package_type}
+                    onChange={e => {
+                      const newPkgKey = e.target.value;
+                      const calc = calculateParkingDates(newPkgKey, null, packages);
+                      setBulkForm({
+                        ...bulkForm,
+                        package_type: newPkgKey,
+                        start_date: calc.start_date,
+                        end_date: calc.end_date,
+                        fee_amount: calc.fee_amount
+                      });
+                    }}
+                    style={styles.input}
+                  >
+                    {packages.map(p => (
+                      <option key={p.package_key || p.id} value={p.package_key}>{p.title}</option>
+                    ))}
+                  </select>
+                  {bulkForm.package_type === 'year' ? (
+                    <div style={{ marginTop: '8px', padding: '8px 12px', backgroundColor: '#fef3c7', border: '1px solid #fde68a', borderRadius: '8px', fontSize: '12.5px', color: '#92400e' }}>
+                      📅 <strong>Gói Cả Năm (7 tháng):</strong> Tự động áp dụng từ <strong>01/11/2026</strong> đến <strong>31/05/2027</strong> (350.000 VNĐ).
+                    </div>
+                  ) : (
+                    <div style={{ marginTop: '8px', padding: '8px 12px', backgroundColor: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '8px', fontSize: '12.5px', color: '#166534' }}>
+                      📅 Tự động tính từ ngày hiện tại ({getLocalTodayStr()}). Thầy cô có thể tùy chỉnh ngày và lệ phí bên dưới.
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <label style={styles.label}>Ngày bắt đầu (*)</label>
+                  <input
+                    type="date"
+                    required
+                    value={bulkForm.start_date || ''}
+                    onChange={e => {
+                      const newStart = e.target.value;
+                      if (!newStart) {
+                        setBulkForm({ ...bulkForm, start_date: '' });
+                        return;
+                      }
+                      const calc = calculateParkingDates(bulkForm.package_type, newStart, packages);
+                      setBulkForm({
+                        ...bulkForm,
+                        start_date: newStart,
+                        end_date: bulkForm.package_type === 'year' ? '2027-05-31' : calc.end_date
+                      });
+                    }}
+                    style={styles.input}
+                  />
+                </div>
+                <div>
+                  <label style={styles.label}>Ngày kết thúc (*)</label>
+                  <input
+                    type="date"
+                    required
+                    value={bulkForm.end_date || ''}
+                    onChange={e => setBulkForm({ ...bulkForm, end_date: e.target.value })}
+                    style={styles.input}
+                  />
+                </div>
+
+                <div style={{ gridColumn: '1 / -1' }}>
+                  <label style={styles.label}>Lệ phí áp dụng đồng loạt (VNĐ) (*)</label>
+                  <input
+                    type="number"
+                    required
+                    min="0"
+                    step="1000"
+                    value={bulkForm.fee_amount}
+                    onChange={e => setBulkForm({ ...bulkForm, fee_amount: Number(e.target.value) || 0 })}
+                    style={{ ...styles.input, fontWeight: 'bold', color: '#be123c' }}
+                  />
+                </div>
+
+                <div style={{ gridColumn: '1 / -1' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', color: '#334155', cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={bulkForm.activateIfValid}
+                      onChange={e => setBulkForm({ ...bulkForm, activateIfValid: e.target.checked })}
+                    />
+                    Tự động kích hoạt lại (trạng thái Đang hoạt động) cho các vé không bị khóa nếu còn hạn
+                  </label>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+                <button type="button" onClick={() => setShowBulkUpdateModal(false)} style={{ padding: '9px 18px', background: '#cbd5e1', border: 'none', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer' }}>Hủy</button>
+                <button type="submit" disabled={bulkUpdateLoading} className="btn-primary" style={{ padding: '9px 24px', backgroundColor: '#7c3aed' }}>
+                  {bulkUpdateLoading ? 'Đang cập nhật...' : `Cập Nhật ${selectedTicketIds.length} Vé`}
+                </button>
               </div>
             </form>
           </div>
