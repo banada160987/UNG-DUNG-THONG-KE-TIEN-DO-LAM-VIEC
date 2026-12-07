@@ -756,3 +756,200 @@ export function exportAwardWordDoc({ docType, individuals = [], collectives = []
   `;
   triggerWordDocDownload(html, `3-Quyet_Dinh_Cong_Nhan_Danh_Hieu_TDKT_${schoolYear.replace(/\s+/g, '')}.doc`);
 }
+
+/**
+ * Xuất Bộ Công Cụ Excel Thương Mại (Dùng chung cho mọi Trường THPT, công thức động 100% 5 Sheet)
+ */
+export function exportCommercialAwardTemplateExcel(maxRows = 150) {
+  const wb = XLSX.utils.book_new();
+
+  // ==================== SHEET 1: CẤU HÌNH THÔNG SỐ & BẢNG HỆ SỐ ====================
+  const configRows = [
+    ['BỘ CÔNG CỤ XÉT THI ĐUA, KHEN THƯỞNG & DỰ BÁO LỘ TRÌNH TRƯỜNG THPT (CHUẨN NĐ 368/2026/NĐ-CP)'],
+    ['Hướng dẫn: Thay đổi thông tin trường ở cột B và bảng hệ số ở cột D-E, toàn bộ các sheet khác sẽ tự động cập nhật!'],
+    [],
+    ['THÔNG SỐ ĐƠN VỊ', 'GIÁ TRỊ NHẬP', '', 'BẢNG MÃ DANH HIỆU & HỆ SỐ CÁ NHÂN', 'HỆ SỐ (LƯƠNG CƠ SỞ)'],
+    ['Sở GD&ĐT chủ quản', 'SỞ GIÁO DỤC VÀ ĐÀO TẠO ...', '', 'LĐTT', 0.3],
+    ['Tên Trường THPT', 'TRƯỜNG THPT ...', '', 'CSTĐCS', 1.0],
+    ['Năm học xét thi đua', '2026 - 2027', '', 'GK_SỞ', 0.3],
+    ['Hiệu trưởng ký quyết định', 'Họ tên Hiệu trưởng', '', 'BK_TỈNH_BỘ', 1.5],
+    ['Mức lương cơ sở (NĐ 161/2026)', 2530000, '', 'CSTĐ_TỈNH', 3.0],
+    ['Tỷ lệ trần tối đa CSTĐCS (%)', 0.1, '', 'BK_THỦ_TƯỚNG', 3.5],
+    ['Năm xét hiện tại (dự báo)', 2027, '', 'CSTĐ_TQ', 4.5],
+    ['', '', '', 'Không xét', 0],
+    [],
+    ['', '', '', 'BẢNG HỆ SỐ KHEN THƯỞNG TẬP THỂ', 'HỆ SỐ (LƯƠNG CƠ SỞ)'],
+    ['', '', '', 'Tập thể LĐTT', 0.8],
+    ['', '', '', 'Tập thể LĐXS', 1.5],
+    ['', '', '', 'GK Sở GD (Tập thể)', 0.6],
+    ['', '', '', 'Bằng khen Tỉnh/Bộ (Tập thể)', 3.0],
+    ['', '', '', 'Cờ thi đua Chính phủ', 12.0],
+    ['', '', '', 'Không xét', 0]
+  ];
+  const wsConfig = XLSX.utils.aoa_to_sheet(configRows);
+  wsConfig['!cols'] = [{ wch: 30 }, { wch: 32 }, { wch: 4 }, { wch: 30 }, { wch: 22 }];
+  XLSX.utils.book_append_sheet(wb, wsConfig, '1_CauHinh_ThongSo');
+
+  // ==================== SHEET 2: XÉT THI ĐUA CÁ NHÂN (CÔNG THỨC ĐỘNG) ====================
+  const startRow = 7;
+  const endRow = startRow + maxRows - 1;
+  const indRows = [
+    [{ t: 's', f: `'1_CauHinh_ThongSo'!B5` }],
+    [{ t: 's', f: `'1_CauHinh_ThongSo'!B6` }],
+    [{ t: 's', f: `"BẢNG XÉT THI ĐUA, KHEN THƯỞNG CÁ NHÂN NĂM HỌC "&'1_CauHinh_ThongSo'!B7` }],
+    [
+      'Tổng VC:', { t: 'n', f: `COUNTA(B${startRow}:B${endRow})` },
+      'Đạt LĐTT+:', { t: 'n', f: `COUNTIF(I${startRow}:I${endRow},"LĐTT")+COUNTIF(I${startRow}:I${endRow},"CSTĐCS")+COUNTIF(I${startRow}:I${endRow},"GK_SỞ")+COUNTIF(I${startRow}:I${endRow},"BK_TỈNH_BỘ")+COUNTIF(I${startRow}:I${endRow},"CSTĐ_TỈNH")` },
+      'Trần 10% CSTĐCS:', { t: 'n', f: `INT(D4*'1_CauHinh_ThongSo'!B10)` },
+      'Số CSTĐCS thực tế:', { t: 'n', f: `COUNTIF(I${startRow}:I${endRow},"CSTĐCS")` },
+      'Kiểm soát trần:', { t: 's', f: `IF(H4>F4,"⚠️ VƯỢT TRẦN 10%","✅ ĐẠT CHUẨN <= 10%")` },
+      'Tổng quỹ thưởng (đ):', { t: 'n', f: `SUM(L${startRow}:L${endRow})` }
+    ],
+    [],
+    [
+      'STT', 'Họ và tên', 'Giới tính (Nam/Nữ)', 'Chức vụ', 'Tổ / Đơn vị',
+      'Xếp loại VC (HTXSNV/HTTNV/HTNV/KHTNV)', 'Có Sáng kiến (Có/Không)',
+      'Tập sự <6T hoặc Kỷ luật (Có/Không)', 'Danh hiệu đề xuất (Nhập theo mã Bảng Cấu Hình)',
+      'Kiểm tra hợp lệ tự động', 'Hệ số thưởng', 'Tiền thưởng làm tròn (VNĐ)'
+    ]
+  ];
+
+  const sampleInds = [
+    ['Nguyễn Văn A', 'Nam', 'Giáo viên', 'Tổ Toán', 'HTXSNV', 'Có', 'Không', 'CSTĐCS'],
+    ['Trần Thị B', 'Nữ', 'Tổ trưởng', 'Tổ Ngữ Văn', 'HTXSNV', 'Có', 'Không', 'BK_TỈNH_BỘ'],
+    ['Lê Thị C', 'Nữ', 'Giáo viên', 'Tổ Toán', 'HTTNV', 'Không', 'Không', 'LĐTT'],
+    ['Phạm Văn D', 'Nam', 'Giáo viên', 'Tổ Vật Lý - Hóa học', 'HTTNV', 'Không', 'Có', 'LĐTT'],
+    ['Hoàng Thị E', 'Nữ', 'Nhân viên', 'Tổ Văn Phòng', 'HTTNV', 'Không', 'Không', 'LĐTT']
+  ];
+
+  for (let i = 0; i < maxRows; i++) {
+    const r = startRow + i;
+    const sample = sampleInds[i] || ['', '', '', '', '', '', '', ''];
+    indRows.push([
+      i + 1,
+      sample[0],
+      sample[1],
+      sample[2],
+      sample[3],
+      sample[4],
+      sample[5],
+      sample[6],
+      sample[7],
+      {
+        t: 's',
+        f: `IF(B${r}="","",IF(OR(I${r}="",I${r}="Không xét"),"-",IF(H${r}="Có","⚠️ Tạm dừng/Không xét (Kỷ luật hoặc <6T)",IF(OR(F${r}="HTNV",F${r}="KHTNV"),"⚠️ Chưa đạt HTTNV+",IF(AND(I${r}="CSTĐCS",F${r}<>"HTXSNV",G${r}<>"Có"),"⚠️ CSTĐCS cần HTXSNV hoặc Sáng kiến","✅ Hợp lệ")))))`
+      },
+      {
+        t: 'n',
+        f: `IF(B${r}="",0,IFERROR(VLOOKUP(I${r},'1_CauHinh_ThongSo'!$D$5:$E$12,2,FALSE),0))`
+      },
+      {
+        t: 'n',
+        f: `IF(K${r}>0,ROUNDUP(K${r}*'1_CauHinh_ThongSo'!$B$9,-4),0)`
+      }
+    ]);
+  }
+  const wsInd = XLSX.utils.aoa_to_sheet(indRows);
+  wsInd['!cols'] = [
+    { wch: 5 }, { wch: 22 }, { wch: 12 }, { wch: 14 }, { wch: 20 },
+    { wch: 24 }, { wch: 16 }, { wch: 20 }, { wch: 20 }, { wch: 30 }, { wch: 12 }, { wch: 22 }
+  ];
+  XLSX.utils.book_append_sheet(wb, wsInd, '2_Xet_Ca_Nhan');
+
+  // ==================== SHEET 3: XÉT TẬP THỂ (TỰ ĐỘNG ĐẾM TỪ SHEET 2) ====================
+  const colRows = [
+    ['BẢNG BÌNH XÉT THI ĐUA TẬP THỂ (TỰ ĐỘNG LIÊN KẾT SỐ LIỆU TỪ SHEET CÁ NHÂN)'],
+    [],
+    ['STT', 'Tên Tổ / Đơn vị', 'Tổng số VC', 'Số đạt LĐTT+', 'Tỷ lệ LĐTT (%)', 'Số CSTĐCS', 'Có cá nhân kỷ luật >= Cảnh cáo (Có/Không)', 'Danh hiệu tập thể đề xuất', 'Kiểm tra ĐK Tập thể', 'Hệ số', 'Tiền thưởng làm tròn (VNĐ)']
+  ];
+  const sampleDepts = ['Tổ Toán', 'Tổ Ngữ Văn', 'Tổ Tin học - Ngoại Ngữ', 'Tổ Vật Lý - Hóa học', 'Tổ Sinh học', 'Tổ Sử - Địa - GDKT&PL', 'Tổ GDTC - QPAN', 'Tổ Văn Phòng', 'Lãnh đạo trường', '', '', ''];
+  sampleDepts.forEach((deptName, idx) => {
+    const r = 4 + idx;
+    colRows.push([
+      idx + 1,
+      deptName,
+      { t: 'n', f: `IF(B${r}="",0,COUNTIF('2_Xet_Ca_Nhan'!$E$${startRow}:$E$${endRow},B${r}))` },
+      { t: 'n', f: `IF(B${r}="",0,COUNTIFS('2_Xet_Ca_Nhan'!$E$${startRow}:$E$${endRow},B${r},'2_Xet_Ca_Nhan'!$I$${startRow}:$I$${endRow},"LĐTT")+COUNTIFS('2_Xet_Ca_Nhan'!$E$${startRow}:$E$${endRow},B${r},'2_Xet_Ca_Nhan'!$I$${startRow}:$I$${endRow},"CSTĐCS")+COUNTIFS('2_Xet_Ca_Nhan'!$E$${startRow}:$E$${endRow},B${r},'2_Xet_Ca_Nhan'!$I$${startRow}:$I$${endRow},"BK_TỈNH_BỘ"))` },
+      { t: 'n', f: `IF(C${r}>0,ROUND(D${r}/C${r}*100,1),0)` },
+      { t: 'n', f: `IF(B${r}="",0,COUNTIFS('2_Xet_Ca_Nhan'!$E$${startRow}:$E$${endRow},B${r},'2_Xet_Ca_Nhan'!$I$${startRow}:$I$${endRow},"CSTĐCS"))` },
+      'Không',
+      idx === 0 ? 'Tập thể LĐXS' : (deptName ? 'Tập thể LĐTT' : ''),
+      { t: 's', f: `IF(OR(B${r}="",H${r}="",H${r}="Không xét"),"-",IF(G${r}="Có","⚠️ Có cá nhân kỷ luật",IF(E${r}<70,"⚠️ Tỷ lệ LĐTT < 70%",IF(AND(H${r}="Tập thể LĐXS",F${r}<1),"⚠️ TTLĐXS cần >=1 CSTĐCS","✅ Đủ điều kiện"))))` },
+      { t: 'n', f: `IF(B${r}="",0,IFERROR(VLOOKUP(H${r},'1_CauHinh_ThongSo'!$D$15:$E$20,2,FALSE),0))` },
+      { t: 'n', f: `IF(J${r}>0,ROUNDUP(J${r}*'1_CauHinh_ThongSo'!$B$9,-4),0)` }
+    ]);
+  });
+  const wsCol = XLSX.utils.aoa_to_sheet(colRows);
+  wsCol['!cols'] = [
+    { wch: 5 }, { wch: 24 }, { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 12 }, { wch: 22 }, { wch: 24 }, { wch: 24 }, { wch: 10 }, { wch: 22 }
+  ];
+  XLSX.utils.book_append_sheet(wb, wsCol, '3_Xet_Tap_The');
+
+  // ==================== SHEET 4: LỊCH SỬ NHIỀU NĂM & DỰ BÁO NĐ 368 ====================
+  const fcRows = [
+    ['THEO DÕI LỊCH SỬ NHIỀU NĂM & DỰ BÁO LỘ TRÌNH KHEN THƯỞNG (NGHỊ ĐỊNH 368/2026/NĐ-CP & HD 3492)'],
+    ['(Cột Họ tên, Tổ và Năm hiện tại tự động lấy từ Sheet 2_Xet_Ca_Nhan; Chỉ cần nhập Năm vào ngành và các năm cũ)'],
+    [],
+    [
+      'STT', 'Họ và tên (Tự động)', 'Tổ (Tự động)', 'Năm vào ngành GD',
+      '2021-2022', '2022-2023', '2023-2024', '2024-2025', '2025-2026', '2026-2027 (Hiện tại)',
+      'Đã có BK Tỉnh/Bộ', 'Đã có KNC VSNGD',
+      'Thâm niên (năm)', 'Tổng số lần CSTĐCS', 'Chuỗi 3 năm gần nhất CSTĐCS',
+      'Dự báo Đủ điều kiện năm nay', 'Gợi ý tích lũy tiếp theo'
+    ]
+  ];
+  const sampleHistory = [
+    [2006, 'LĐTT', 'LĐTT', 'CSTĐCS', 'CSTĐCS', 'CSTĐCS', 'Có', 'Không'],
+    [2012, 'LĐTT', 'CSTĐCS', 'CSTĐCS', 'CSTĐCS', 'LĐTT', 'Không', 'Không'],
+    [2018, '-', 'LĐTT', 'LĐTT', 'LĐTT', 'CSTĐCS', 'Không', 'Không']
+  ];
+  for (let i = 0; i < maxRows; i++) {
+    const r = 5 + i;
+    const srcRow = startRow + i;
+    const sh = sampleHistory[i] || ['', '', '', '', '', '', 'Không', 'Không'];
+    fcRows.push([
+      i + 1,
+      { t: 's', f: `IF('2_Xet_Ca_Nhan'!B${srcRow}="","",'2_Xet_Ca_Nhan'!B${srcRow})` },
+      { t: 's', f: `IF('2_Xet_Ca_Nhan'!E${srcRow}="","",'2_Xet_Ca_Nhan'!E${srcRow})` },
+      sh[0], sh[1], sh[2], sh[3], sh[4], sh[5],
+      { t: 's', f: `'2_Xet_Ca_Nhan'!I${srcRow}` },
+      sh[6], sh[7],
+      { t: 'n', f: `IF(AND(ISNUMBER(D${r}),D${r}>1960),'1_CauHinh_ThongSo'!$B$11-D${r},0)` },
+      { t: 'n', f: `IF(B${r}="",0,COUNTIF(E${r}:J${r},"CSTĐCS"))` },
+      { t: 'n', f: `IF(B${r}="",0,IF(AND(J${r}="CSTĐCS",I${r}="CSTĐCS",H${r}="CSTĐCS"),3,IF(AND(J${r}="CSTĐCS",I${r}="CSTĐCS"),2,IF(J${r}="CSTĐCS",1,0))))` },
+      {
+        t: 's',
+        f: `IF(B${r}="","",TRIM(IF(O${r}>=3,"✅ Đủ ĐK CSTĐ Tỉnh | ","")&IF(O${r}=2,"✅ Đủ ĐK BK Tỉnh/Bộ | ","")&IF(AND(M${r}>=20,L${r}<>"Có"),"✅ Đủ ĐK KNC VSNGD | ","")&IF(AND(K${r}="Có",N${r}>=3),"✅ Xét BK Thủ tướng (nếu đủ 5 năm HTTNV+)","")))`
+      },
+      {
+        t: 's',
+        f: `IF(B${r}="","",IF(O${r}=1,"Cần thêm 1 năm CSTĐCS để xét BK Tỉnh (2 năm CSTĐ Tỉnh)",IF(O${r}=2,"Cần thêm 1 năm CSTĐCS liên tục để xét CSTĐ Tỉnh",IF(AND(M${r}>=17,M${r}<20,L${r}<>"Có"),"Còn "&(20-M${r})&" năm đủ KNC VSNGD","Tiếp tục phấn đấu CSTĐCS liên tục"))))`
+      }
+    ]);
+  }
+  const wsFc = XLSX.utils.aoa_to_sheet(fcRows);
+  wsFc['!cols'] = [
+    { wch: 5 }, { wch: 22 }, { wch: 18 }, { wch: 14 },
+    { wch: 11 }, { wch: 11 }, { wch: 11 }, { wch: 11 }, { wch: 11 }, { wch: 14 },
+    { wch: 14 }, { wch: 14 }, { wch: 12 }, { wch: 14 }, { wch: 16 }, { wch: 38 }, { wch: 38 }
+  ];
+  XLSX.utils.book_append_sheet(wb, wsFc, '4_LichSu_DuBao_ND368');
+
+  // ==================== SHEET 5: HƯỚNG DẪN & CĂN CỨ PHÁP LÝ ====================
+  const guideRows = [
+    ['HƯỚNG DẪN SỬ DỤNG & CĂN CỨ PHÁP LÝ (ÁP DỤNG TỪ 01/10/2026)'],
+    ['1. Bắt đầu tại Sheet "1_CauHinh_ThongSo": Điền Tên Sở, Tên Trường, Năm học, Lương cơ sở (mặc định 2.530.000đ theo NĐ 161/2026) và Hệ số thưởng.'],
+    ['2. Nhập danh sách viên chức, người lao động tại Sheet "2_Xet_Ca_Nhan" (Hỗ trợ sẵn công thức đến 150 dòng; có thể kéo công thức thêm nếu trường đông hơn).'],
+    ['3. Theo dõi ô Kiểm soát Trần 10% CSTĐCS ở dòng 4 của Sheet 2: hệ thống tự đếm số LĐTT và cảnh báo ngay nếu vượt trần 10%.'],
+    ['4. Sheet "3_Xet_Tap_The" tự động đếm số lượng LĐTT, tỷ lệ % LĐTT (>=70%) và CSTĐCS cho từng Tổ chuyên môn / Văn phòng.'],
+    ['5. Sheet "4_LichSu_DuBao_ND368" tự động dự báo ai đủ điều kiện Bằng khen Tỉnh/Bộ, CSTĐ Tỉnh, Bằng khen Thủ tướng, Kỷ niệm chương VSNGD (>=20 năm).'],
+    [],
+    ['HỆ THỐNG VĂN BẢN PHÁP LÝ ÁP DỤNG (ZERO-DEPRECATED LAW):'],
+    ...LEGAL_BASIS_LIST.map(l => [`- ${l}`])
+  ];
+  const wsGuide = XLSX.utils.aoa_to_sheet(guideRows);
+  wsGuide['!cols'] = [{ wch: 110 }];
+  XLSX.utils.book_append_sheet(wb, wsGuide, '5_HuongDan_PhapLy');
+
+  XLSX.writeFile(wb, '1-Bo_Cong_Cu_Xet_Thi_Dua_THPT_Chuan_ND368_2026.xlsx');
+}

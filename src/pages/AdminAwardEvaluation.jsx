@@ -26,7 +26,8 @@ import {
   exportAwardWordDoc,
   exportHistoryTemplateExcel,
   parseHistoryImportExcel,
-  exportForecastExcel
+  exportForecastExcel,
+  exportCommercialAwardTemplateExcel
 } from '../utils/awardEvaluationUtils';
 
 const STORAGE_KEY = 'cbq_award_evaluation_2026_2027';
@@ -512,55 +513,7 @@ export default function AdminAwardEvaluation() {
                     const validation = validateIndividualAward(ind);
                     const tierMeta = getAwardTierMeta(ind.proposed_award, false);
                     const bonus = calcRoundedBonus(tierMeta.coef, BASE_SALARY_2026);
-                    const handleImportHistoryFile = async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    setImportingExcel(true);
-    try {
-      const res = await parseHistoryImportExcel(file, individuals);
-      setIndividuals(res.updatedIndividuals);
-      const warnMsg = res.unmatchedNames.length > 0
-        ? `\nKhông khớp được ${res.unmatchedNames.length} tên: ${res.unmatchedNames.slice(0, 5).join(', ')}${res.unmatchedNames.length > 5 ? '...' : ''}`
-        : '';
-      alert(`Đã nhập dữ liệu lịch sử thành công cho ${res.matchedCount}/${individuals.length} viên chức!${warnMsg}\n\nHãy bấm "Lưu Hồ Sơ Bình Xét" để lưu lên máy chủ.`);
-    } catch (err) {
-      alert('Lỗi đọc file Excel: ' + err.message);
-    } finally {
-      setImportingExcel(false);
-    }
-  };
-
-  const forecastSummary = useMemo(() => {
-    let eligibleCount = 0;
-    let nearEligibleCount = 0;
-    let hasHistoryCount = 0;
-    const byId = new Map();
-    individuals.forEach(ind => {
-      const fc = computeAwardForecast(ind);
-      byId.set(String(ind.id), fc);
-      if (fc.eligibleNow.length > 0) eligibleCount += 1;
-      else if (fc.cstdStreak === 1 || (fc.yearsInEdu >= 17 && fc.yearsInEdu < 20 && !ind.has_knc_vsngd)) nearEligibleCount += 1;
-      if (ind.start_edu_year || Object.values(ind.history_years || {}).some(v => v && v !== 'NONE')) {
-        hasHistoryCount += 1;
-      }
-    });
-    return { eligibleCount, nearEligibleCount, hasHistoryCount, byId };
-  }, [individuals]);
-
-  const filteredForecastIndividuals = useMemo(() => {
-    return individuals.filter(ind => {
-      const matchSearch = !searchTerm.trim() ||
-        ind.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        ind.department.toLowerCase().includes(searchTerm.toLowerCase());
-      const matchDept = deptFilter === 'ALL' || ind.department === deptFilter;
-      const fc = forecastSummary.byId.get(String(ind.id));
-      const matchEligible = !onlyEligibleNow || (fc && fc.eligibleNow.length > 0);
-      return matchSearch && matchDept && matchEligible;
-    });
-  }, [individuals, searchTerm, deptFilter, onlyEligibleNow, forecastSummary]);
-
-  return (
+                    return (
                       <tr key={ind.id} style={{ borderBottom: '1px solid #f1f5f9', backgroundColor: !validation.valid ? '#fef2f2' : 'transparent' }}>
                         <td style={{ padding: '8px', color: '#64748b' }}>{idx + 1}</td>
                         <td style={{ padding: '8px' }}>
@@ -812,55 +765,7 @@ export default function AdminAwardEvaluation() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
               {DAK_LAK_TIMELINE_STEPS.map(st => {
                 const done = !!timelineStatus[st.id];
-                const handleImportHistoryFile = async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    setImportingExcel(true);
-    try {
-      const res = await parseHistoryImportExcel(file, individuals);
-      setIndividuals(res.updatedIndividuals);
-      const warnMsg = res.unmatchedNames.length > 0
-        ? `\nKhông khớp được ${res.unmatchedNames.length} tên: ${res.unmatchedNames.slice(0, 5).join(', ')}${res.unmatchedNames.length > 5 ? '...' : ''}`
-        : '';
-      alert(`Đã nhập dữ liệu lịch sử thành công cho ${res.matchedCount}/${individuals.length} viên chức!${warnMsg}\n\nHãy bấm "Lưu Hồ Sơ Bình Xét" để lưu lên máy chủ.`);
-    } catch (err) {
-      alert('Lỗi đọc file Excel: ' + err.message);
-    } finally {
-      setImportingExcel(false);
-    }
-  };
-
-  const forecastSummary = useMemo(() => {
-    let eligibleCount = 0;
-    let nearEligibleCount = 0;
-    let hasHistoryCount = 0;
-    const byId = new Map();
-    individuals.forEach(ind => {
-      const fc = computeAwardForecast(ind);
-      byId.set(String(ind.id), fc);
-      if (fc.eligibleNow.length > 0) eligibleCount += 1;
-      else if (fc.cstdStreak === 1 || (fc.yearsInEdu >= 17 && fc.yearsInEdu < 20 && !ind.has_knc_vsngd)) nearEligibleCount += 1;
-      if (ind.start_edu_year || Object.values(ind.history_years || {}).some(v => v && v !== 'NONE')) {
-        hasHistoryCount += 1;
-      }
-    });
-    return { eligibleCount, nearEligibleCount, hasHistoryCount, byId };
-  }, [individuals]);
-
-  const filteredForecastIndividuals = useMemo(() => {
-    return individuals.filter(ind => {
-      const matchSearch = !searchTerm.trim() ||
-        ind.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        ind.department.toLowerCase().includes(searchTerm.toLowerCase());
-      const matchDept = deptFilter === 'ALL' || ind.department === deptFilter;
-      const fc = forecastSummary.byId.get(String(ind.id));
-      const matchEligible = !onlyEligibleNow || (fc && fc.eligibleNow.length > 0);
-      return matchSearch && matchDept && matchEligible;
-    });
-  }, [individuals, searchTerm, deptFilter, onlyEligibleNow, forecastSummary]);
-
-  return (
+                return (
                   <label key={st.id} style={{
                     display: 'flex',
                     alignItems: 'flex-start',
@@ -928,6 +833,13 @@ export default function AdminAwardEvaluation() {
                 style={styles.exportBtn('#15803d')}
               >
                 <FileSpreadsheet size={16} /> 4. Xuất Bảng Kê Tiền Thưởng Excel (=ROUNDUP * 2.530.000)
+              </button>
+              <button
+                type="button"
+                onClick={() => exportCommercialAwardTemplateExcel(150)}
+                style={styles.exportBtn('#0f766e')}
+              >
+                <Sparkles size={16} /> 5. Xuất Bộ Excel Mẫu Đa Năng (5 Sheet Công Thức Động - Dùng Chung Mọi Trường THPT)
               </button>
             </div>
           </div>
