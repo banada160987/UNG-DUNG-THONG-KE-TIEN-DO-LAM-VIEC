@@ -69,15 +69,16 @@ export default function AdminAwardEvaluation() {
       const [staffRes, deptRes, savedPageRes] = await Promise.all([
         supabase.from('cbq_staff').select('*').or('is_active.eq.true,is_active.is.null').order('sort_order', { ascending: true }),
         supabase.from('cbq_departments').select('*').or('is_active.eq.true,is_active.is.null').order('sort_order', { ascending: true }),
-        supabase.from('cbq_pages').select('*').eq('slug', PAGE_SLUG).maybeSingle()
+        supabase.from('cbq_pages').select('*').eq('slug', PAGE_SLUG).limit(1)
       ]);
 
+      const pageRow = (!savedPageRes.error && Array.isArray(savedPageRes.data)) ? savedPageRes.data[0] : null;
       let savedPayload = null;
-      if (!savedPageRes.error && savedPageRes.data?.content) {
+      if (pageRow?.content) {
         try {
-          savedPayload = typeof savedPageRes.data.content === 'string'
-            ? JSON.parse(savedPageRes.data.content)
-            : savedPageRes.data.content;
+          savedPayload = typeof pageRow.content === 'string'
+            ? JSON.parse(pageRow.content)
+            : pageRow.content;
         } catch {
           savedPayload = null;
         }
@@ -170,12 +171,27 @@ export default function AdminAwardEvaluation() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     try {
       const dbClient = supabaseAdmin || supabase;
-      const { error } = await dbClient.from('cbq_pages').upsert([{
-        slug: PAGE_SLUG,
-        title: `Hồ sơ Xét Thi đua & Khen thưởng ${schoolYear}`,
-        content: JSON.stringify(payload)
-      }], { onConflict: 'slug' });
-      if (error) throw error;
+      const pageTitle = `Hồ sơ Xét Thi đua & Khen thưởng ${schoolYear}`;
+      const contentStr = JSON.stringify(payload);
+      const { data: existing, error: checkErr } = await dbClient
+        .from('cbq_pages')
+        .select('id')
+        .eq('slug', PAGE_SLUG)
+        .limit(1);
+      if (checkErr) throw checkErr;
+
+      if (existing && existing.length > 0) {
+        const { error: updErr } = await dbClient
+          .from('cbq_pages')
+          .update({ title: pageTitle, content: contentStr })
+          .eq('id', existing[0].id);
+        if (updErr) throw updErr;
+      } else {
+        const { error: insErr } = await dbClient
+          .from('cbq_pages')
+          .insert([{ slug: PAGE_SLUG, title: pageTitle, content: contentStr }]);
+        if (insErr) throw insErr;
+      }
       alert('Đã lưu dữ liệu bình xét Thi đua & Khen thưởng lên hệ thống!');
     } catch (err) {
       console.warn('Lưu DB gặp lỗi, đã lưu cục bộ:', err);
