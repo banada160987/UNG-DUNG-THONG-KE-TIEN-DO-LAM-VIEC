@@ -68,6 +68,309 @@ export const DAK_LAK_TIMELINE_STEPS = [
   { id: 's6', step: 'Bước 6', title: 'Họp Hội đồng TĐKT bỏ phiếu kín & Nộp hồ sơ tổng kết Sở GD&ĐT', deadline: 'Trước 15/06/2027', note: 'Nộp Tờ trình, Báo cáo thành tích, Biên bản bình xét kèm file .doc/.docx và .pdf.' }
 ];
 
+export const HISTORY_SCHOOL_YEARS = ['2021-2022', '2022-2023', '2023-2024', '2024-2025', '2025-2026'];
+
+export const HISTORY_YEAR_OPTIONS = [
+  { key: 'NONE', label: '- Chưa có -', short: '-' },
+  { key: 'HTNV', label: 'HTNV (Hoàn thành NV)', short: 'HTNV' },
+  { key: 'LDTT', label: 'LĐTT (Lao động tiên tiến)', short: 'LĐTT' },
+  { key: 'CSTDCS', label: 'CSTĐCS (Chiến sĩ TĐCS)', short: 'CSTĐCS' },
+  { key: 'CSTD_TINH', label: 'CSTĐ cấp Tỉnh', short: 'CSTĐ Tỉnh' }
+];
+
+function normalizeHistoryToken(val) {
+  const s = String(val || '').trim().toLowerCase();
+  if (!s || s === '-' || s === 'none' || s === 'chưa có' || s === 'không') return 'NONE';
+  if (s.includes('tỉnh') || s === 'cstd_tinh' || s === 'cstđ tỉnh') return 'CSTD_TINH';
+  if (s.includes('cstdcs') || s.includes('cstđcs') || s.includes('cơ sở') || s.includes('chiến sĩ thi đua')) return 'CSTDCS';
+  if (s.includes('ldtt') || s.includes('lđtt') || s.includes('tiên tiến') || s.includes('httnv') || s.includes('xuất sắc')) return 'LDTT';
+  if (s.includes('htnv') || s.includes('hoàn thành')) return 'HTNV';
+  return 'NONE';
+}
+
+function normalizeBoolToken(val) {
+  const s = String(val || '').trim().toLowerCase();
+  return s === 'có' || s === 'co' || s === 'x' || s === '1' || s === 'true' || s === 'đã có';
+}
+
+/**
+ * Dự báo điều kiện khen thưởng & Lộ trình tích lũy theo Luật 06/2026, NĐ 368/2026 & HD 3492/HD-SGDĐT
+ */
+export function computeAwardForecast(ind, referenceEndYear = 2027) {
+  const history = ind.history_years || {};
+  const currentAward = ind.proposed_award || 'NONE';
+  let currentToken = 'NONE';
+  if (currentAward === 'CSTD_TINH' || currentAward === 'CSTD_TQ') currentToken = 'CSTD_TINH';
+  else if (currentAward === 'CSTDCS') currentToken = 'CSTDCS';
+  else if (currentAward === 'LDTT' || currentAward === 'BK_SO' || currentAward === 'BK_TINH') currentToken = 'LDTT';
+  else if (ind.quality_rating === 'HTXSNV' || ind.quality_rating === 'HTTNV') currentToken = 'LDTT';
+  else if (ind.quality_rating === 'HTNV') currentToken = 'HTNV';
+
+  const timelineTokens = [...HISTORY_SCHOOL_YEARS.map(y => history[y] || 'NONE'), currentToken];
+
+  const isLdttOrHigher = t => t === 'LDTT' || t === 'CSTDCS' || t === 'CSTD_TINH';
+  const isCstdcsOrHigher = t => t === 'CSTDCS' || t === 'CSTD_TINH';
+  const isCstdTinh = t => t === 'CSTD_TINH';
+
+  let ldttStreak = 0;
+  for (let i = timelineTokens.length - 1; i >= 0; i--) {
+    if (isLdttOrHigher(timelineTokens[i])) ldttStreak += 1;
+    else break;
+  }
+
+  let cstdStreak = 0;
+  for (let i = timelineTokens.length - 1; i >= 0; i--) {
+    if (isCstdcsOrHigher(timelineTokens[i])) cstdStreak += 1;
+    else break;
+  }
+
+  let cstdTinhStreak = 0;
+  for (let i = timelineTokens.length - 1; i >= 0; i--) {
+    if (isCstdTinh(timelineTokens[i])) cstdTinhStreak += 1;
+    else break;
+  }
+
+  const totalCstdcs = timelineTokens.filter(isCstdcsOrHigher).length;
+  const startEduYear = Number(ind.start_edu_year) || 0;
+  const yearsInEdu = startEduYear > 1960 && startEduYear <= referenceEndYear ? (referenceEndYear - startEduYear) : 0;
+
+  const eligibleNow = [];
+  const nextRoadmap = [];
+
+  if (ind.is_under_discipline_or_probe) {
+    return {
+      ldttStreak,
+      cstdStreak,
+      totalCstdcs,
+      cstdTinhStreak,
+      yearsInEdu,
+      eligibleNow: [],
+      nextRoadmap: ['Đang tạm dừng xét do xem xét kỷ luật / đơn thư chưa làm rõ.']
+    };
+  }
+
+  // 1. Bằng khen UBND Tỉnh / Bộ GD&ĐT (2 năm liên tục CSTĐCS)
+  if (cstdStreak >= 2) {
+    eligibleNow.push('Bằng khen UBND Tỉnh / Bộ GD&ĐT (đạt >= 2 năm liên tục CSTĐCS)');
+  } else if (cstdStreak === 1) {
+    nextRoadmap.push('Bằng khen Tỉnh/Bộ: Đang có 1/2 năm CSTĐCS liên tục → cần thêm 1 năm CSTĐCS liên tục.');
+  }
+
+  // 2. Chiến sĩ thi đua cấp Tỉnh (3 năm liên tục CSTĐCS + SK cấp tỉnh)
+  if (cstdStreak >= 3) {
+    eligibleNow.push('Chiến sĩ thi đua cấp Tỉnh (đạt 3 năm liên tục CSTĐCS + cần SK cấp tỉnh)');
+  } else if (cstdStreak >= 1) {
+    nextRoadmap.push(`CSTĐ cấp Tỉnh: Đang có ${cstdStreak}/3 năm liên tục CSTĐCS → cần tích lũy thêm ${3 - cstdStreak} năm CSTĐCS liên tục.`);
+  } else {
+    nextRoadmap.push('CSTĐ cấp Tỉnh / BK Tỉnh: Cần bắt đầu đạt CSTĐCS liên tục (mốc 2 năm → BK Tỉnh; 3 năm → CSTĐ Tỉnh).');
+  }
+
+  // 3. Bằng khen Thủ tướng Chính phủ (Đã có BK Bộ/Tỉnh + 5 năm liên tục HTTNV trở lên + 3 lần CSTĐCS)
+  if (!ind.has_bk_thu_tuong) {
+    if (ind.has_bk_tinh_bo && ldttStreak >= 5 && totalCstdcs >= 3) {
+      eligibleNow.push('Bằng khen Thủ tướng Chính phủ (Đã có BK Tỉnh/Bộ + 5 năm HTTNV+ + 3 lần CSTĐCS)');
+    } else if (ind.has_bk_tinh_bo || totalCstdcs >= 2) {
+      const missing = [];
+      if (!ind.has_bk_tinh_bo) missing.push('cần Bằng khen Tỉnh/Bộ');
+      if (ldttStreak < 5) missing.push(`thiếu ${5 - ldttStreak} năm HTTNV/LĐTT liên tục`);
+      if (totalCstdcs < 3) missing.push(`thiếu ${3 - totalCstdcs} lần CSTĐCS`);
+      nextRoadmap.push(`BK Thủ tướng: ${missing.join(', ')}.`);
+    }
+  }
+
+  // 4. Chiến sĩ thi đua Toàn quốc (2 lần liên tục CSTĐ Tỉnh + 6 lần CSTĐCS)
+  if (cstdTinhStreak >= 2 && totalCstdcs >= 6) {
+    eligibleNow.push('Chiến sĩ thi đua Toàn quốc (>= 2 lần liên tục CSTĐ Tỉnh + >= 6 lần CSTĐCS)');
+  } else if (cstdTinhStreak >= 1 || totalCstdcs >= 4) {
+    nextRoadmap.push(`CSTĐ Toàn quốc: Hiện có ${totalCstdcs}/6 CSTĐCS và ${cstdTinhStreak}/2 CSTĐ Tỉnh liên tục.`);
+  }
+
+  // 5. Kỷ niệm chương "Vì sự nghiệp giáo dục" (>= 20 năm)
+  if (!ind.has_knc_vsngd && yearsInEdu > 0) {
+    if (yearsInEdu >= 20) {
+      eligibleNow.push(`Kỷ niệm chương "Vì sự nghiệp giáo dục" (${yearsInEdu} năm công tác)`);
+    } else if (yearsInEdu >= 17) {
+      nextRoadmap.push(`Kỷ niệm chương VSNGD: Đã công tác ${yearsInEdu} năm → còn ${20 - yearsInEdu} năm nữa đủ 20 năm.`);
+    }
+  }
+
+  return {
+    ldttStreak,
+    cstdStreak,
+    totalCstdcs,
+    cstdTinhStreak,
+    yearsInEdu,
+    eligibleNow,
+    nextRoadmap
+  };
+}
+
+/**
+ * Xuất File Excel Mẫu Lịch Sử Nhiều Năm Kèm Sẵn Danh Sách Viên Chức Hiện Có
+ */
+export function exportHistoryTemplateExcel({ individuals = [] }) {
+  const wb = XLSX.utils.book_new();
+
+  const header = [
+    'STT',
+    'ID_HeThong',
+    'Họ và tên',
+    'Chức vụ',
+    'Tổ / Đơn vị',
+    'Năm vào ngành GD',
+    ...HISTORY_SCHOOL_YEARS,
+    'Đã có Bằng khen Tỉnh/Bộ (Có/Không)',
+    'Đã có Bằng khen Thủ tướng (Có/Không)',
+    'Đã có Kỷ niệm chương VSNGD (Có/Không)'
+  ];
+
+  const rows = [header];
+  individuals.forEach((ind, idx) => {
+    const h = ind.history_years || {};
+    rows.push([
+      idx + 1,
+      String(ind.id || ''),
+      ind.name || '',
+      ind.title || '',
+      ind.department || '',
+      ind.start_edu_year || '',
+      ...HISTORY_SCHOOL_YEARS.map(y => HISTORY_YEAR_OPTIONS.find(o => o.key === (h[y] || 'NONE'))?.short || '-'),
+      ind.has_bk_tinh_bo ? 'Có' : 'Không',
+      ind.has_bk_thu_tuong ? 'Có' : 'Không',
+      ind.has_knc_vsngd ? 'Có' : 'Không'
+    ]);
+  });
+
+  const wsMain = XLSX.utils.aoa_to_sheet(rows);
+  wsMain['!cols'] = [
+    { wch: 5 }, { wch: 16 }, { wch: 24 }, { wch: 14 }, { wch: 22 }, { wch: 16 },
+    { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 12 },
+    { wch: 24 }, { wch: 24 }, { wch: 24 }
+  ];
+  XLSX.utils.book_append_sheet(wb, wsMain, 'LichSuThiDuaNhieuNam');
+
+  const guideRows = [
+    ['HƯỚNG DẪN NHẬP LIỆU LỊCH SỬ THI ĐUA NHIỀU NĂM (TRƯỜNG THPT CAO BÁ QUÁT)'],
+    ['1. Giữ nguyên cột ID_HeThong và Họ và tên để hệ thống tự khớp dữ liệu chính xác 100%.'],
+    ['2. Cột "Năm vào ngành GD": Nhập năm (VD: 2006) để hệ thống tự dự báo Kỷ niệm chương "Vì sự nghiệp giáo dục" (đủ 20 năm).'],
+    ['3. Các cột năm học (2021-2022 đến 2025-2026) chỉ cần nhập 1 trong các mã sau:'],
+    ['   - LĐTT (hoặc LDTT): Đạt Lao động tiên tiến / Hoàn thành tốt nhiệm vụ'],
+    ['   - CSTĐCS (hoặc CSTDCS): Đạt Chiến sĩ thi đua cơ sở'],
+    ['   - CSTĐ Tỉnh (hoặc CSTD_TINH): Đạt Chiến sĩ thi đua cấp Tỉnh'],
+    ['   - HTNV: Hoàn thành nhiệm vụ'],
+    ['   - - (hoặc để trống): Chưa có / Không xét'],
+    ['4. Các cột "Đã có Bằng khen... / Kỷ niệm chương": Nhập "Có" hoặc "Không".']
+  ];
+  const wsGuide = XLSX.utils.aoa_to_sheet(guideRows);
+  wsGuide['!cols'] = [{ wch: 90 }];
+  XLSX.utils.book_append_sheet(wb, wsGuide, 'HuongDanNhapLieu');
+
+  XLSX.writeFile(wb, '1-Mau_Du_Lieu_Lich_Su_Thi_Dua_CBQ.xlsx');
+}
+
+/**
+ * Đọc & Import File Excel Lịch Sử Nhiều Năm vào danh sách Viên chức
+ */
+export async function parseHistoryImportExcel(file, currentIndividuals = []) {
+  const buffer = await file.arrayBuffer();
+  const wb = XLSX.read(buffer, { type: 'array' });
+  const firstSheet = wb.Sheets[wb.SheetNames[0]];
+  const jsonRows = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
+
+  const normName = s => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const byId = new Map();
+  const byName = new Map();
+  currentIndividuals.forEach(ind => {
+    byId.set(String(ind.id), ind);
+    byName.set(normName(ind.name), ind);
+  });
+
+  const patchById = new Map();
+  const unmatchedNames = [];
+
+  jsonRows.forEach(row => {
+    const idVal = String(row['ID_HeThong'] || '').trim();
+    const nameVal = String(row['Họ và tên'] || row['Họ tên'] || '').trim();
+    if (!idVal && !nameVal) return;
+
+    const matched = (idVal && byId.get(idVal)) || (nameVal && byName.get(normName(nameVal)));
+    if (!matched) {
+      if (nameVal) unmatchedNames.push(nameVal);
+      return;
+    }
+
+    const nextHistory = { ...(matched.history_years || {}) };
+    HISTORY_SCHOOL_YEARS.forEach(y => {
+      if (row[y] !== undefined) {
+        nextHistory[y] = normalizeHistoryToken(row[y]);
+      }
+    });
+
+    const startEduRaw = row['Năm vào ngành GD'];
+    const parsedStartYear = Number(startEduRaw);
+
+    patchById.set(String(matched.id), {
+      start_edu_year: parsedStartYear > 1960 ? parsedStartYear : (matched.start_edu_year || ''),
+      history_years: nextHistory,
+      has_bk_tinh_bo: row['Đã có Bằng khen Tỉnh/Bộ (Có/Không)'] !== undefined
+        ? normalizeBoolToken(row['Đã có Bằng khen Tỉnh/Bộ (Có/Không)'])
+        : !!matched.has_bk_tinh_bo,
+      has_bk_thu_tuong: row['Đã có Bằng khen Thủ tướng (Có/Không)'] !== undefined
+        ? normalizeBoolToken(row['Đã có Bằng khen Thủ tướng (Có/Không)'])
+        : !!matched.has_bk_thu_tuong,
+      has_knc_vsngd: row['Đã có Kỷ niệm chương VSNGD (Có/Không)'] !== undefined
+        ? normalizeBoolToken(row['Đã có Kỷ niệm chương VSNGD (Có/Không)'])
+        : !!matched.has_knc_vsngd
+    });
+  });
+
+  const updatedIndividuals = currentIndividuals.map(ind => {
+    const patch = patchById.get(String(ind.id));
+    return patch ? { ...ind, ...patch } : ind;
+  });
+
+  return {
+    matchedCount: patchById.size,
+    unmatchedNames,
+    updatedIndividuals
+  };
+}
+
+/**
+ * Xuất Báo cáo Dự báo & Lộ trình Khen thưởng (NĐ 368/2026)
+ */
+export function exportForecastExcel({ individuals = [] }) {
+  const rows = [
+    ['DỰ BÁO KHEN THƯỞNG & LỘ TRÌNH TÍCH LŨY DANH HIỆU (NGHỊ ĐỊNH 368/2026/NĐ-CP & HD 3492/HD-SGDĐT)'],
+    ['STT', 'Họ và tên', 'Tổ / Đơn vị', 'Năm vào ngành', 'Thâm niên (năm)', 'Chuỗi LĐTT liên tục', 'Chuỗi CSTĐCS liên tục', 'Tổng lần CSTĐCS', 'Đủ điều kiện khen thưởng năm nay', 'Lộ trình cần tích lũy tiếp theo']
+  ];
+
+  individuals.forEach((ind, idx) => {
+    const fc = computeAwardForecast(ind);
+    rows.push([
+      idx + 1,
+      ind.name,
+      ind.department,
+      ind.start_edu_year || '',
+      fc.yearsInEdu || '',
+      fc.ldttStreak,
+      fc.cstdStreak,
+      fc.totalCstdcs,
+      fc.eligibleNow.length > 0 ? fc.eligibleNow.join(' | ') : 'Chưa đủ mốc cấp cao',
+      fc.nextRoadmap.join(' | ')
+    ]);
+  });
+
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols'] = [
+    { wch: 5 }, { wch: 24 }, { wch: 22 }, { wch: 14 }, { wch: 14 },
+    { wch: 16 }, { wch: 18 }, { wch: 15 }, { wch: 42 }, { wch: 48 }
+  ];
+  XLSX.utils.book_append_sheet(wb, ws, 'DuBaoKhenThuongND368');
+  XLSX.writeFile(wb, '1-Du_Bao_Lo_Trinh_Khen_Thuong_ND368.xlsx');
+}
+
 /**
  * Làm tròn tiền thưởng lên hàng chục nghìn đồng theo NĐ 368/2026/NĐ-CP
  * Tương ứng công thức Excel: =ROUNDUP(Hệ_số * Lương_cơ_sở, -4)

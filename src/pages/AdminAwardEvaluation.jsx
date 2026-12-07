@@ -4,7 +4,7 @@ import { supabase, supabaseAdmin } from '../lib/supabase';
 import {
   Award, Users, Building2, Scale, FileSpreadsheet, FileText, Save,
   RefreshCw, AlertTriangle, CheckCircle2, Search, ShieldCheck, Calendar,
-  Sparkles, DollarSign, Download, Plus, Trash2
+  Sparkles, DollarSign, Download, Plus, Trash2, Upload, TrendingUp
 } from 'lucide-react';
 import {
   BASE_SALARY_2026,
@@ -14,13 +14,19 @@ import {
   COLLECTIVE_AWARD_TIERS,
   DEFAULT_COUNCIL_MEMBERS,
   DAK_LAK_TIMELINE_STEPS,
+  HISTORY_SCHOOL_YEARS,
+  HISTORY_YEAR_OPTIONS,
   calcRoundedBonus,
   getAwardTierMeta,
   validateIndividualAward,
   computeCstdCapStats,
   validateCollectiveAward,
+  computeAwardForecast,
   exportAwardExcel,
-  exportAwardWordDoc
+  exportAwardWordDoc,
+  exportHistoryTemplateExcel,
+  parseHistoryImportExcel,
+  exportForecastExcel
 } from '../utils/awardEvaluationUtils';
 
 const STORAGE_KEY = 'cbq_award_evaluation_2026_2027';
@@ -49,6 +55,8 @@ export default function AdminAwardEvaluation() {
   const [deptFilter, setDeptFilter] = useState('ALL');
   const [awardFilter, setAwardFilter] = useState('ALL');
   const [onlyWarnings, setOnlyWarnings] = useState(false);
+  const [onlyEligibleNow, setOnlyEligibleNow] = useState(false);
+  const [importingExcel, setImportingExcel] = useState(false);
 
   useEffect(() => {
     loadInitialData();
@@ -111,7 +119,12 @@ export default function AdminAwardEvaluation() {
           is_probation_under_6_months: prev.is_probation_under_6_months ?? false,
           is_under_discipline_or_probe: prev.is_under_discipline_or_probe ?? false,
           proposed_award: prev.proposed_award || 'NONE',
-          council_vote_percent: prev.council_vote_percent ?? 100
+          council_vote_percent: prev.council_vote_percent ?? 100,
+          start_edu_year: prev.start_edu_year || '',
+          history_years: prev.history_years || {},
+          has_bk_tinh_bo: prev.has_bk_tinh_bo ?? false,
+          has_bk_thu_tuong: prev.has_bk_thu_tuong ?? false,
+          has_knc_vsngd: prev.has_knc_vsngd ?? false
         };
       });
       setIndividuals(mergedIndividuals);
@@ -127,7 +140,12 @@ export default function AdminAwardEvaluation() {
           has_disciplined_member: prev.has_disciplined_member ?? false,
           party_excellent_ratio: prev.party_excellent_ratio ?? 50,
           proposed_award: prev.proposed_award || 'NONE',
-          council_vote_percent: prev.council_vote_percent ?? 100
+          council_vote_percent: prev.council_vote_percent ?? 100,
+          start_edu_year: prev.start_edu_year || '',
+          history_years: prev.history_years || {},
+          has_bk_tinh_bo: prev.has_bk_tinh_bo ?? false,
+          has_bk_thu_tuong: prev.has_bk_thu_tuong ?? false,
+          has_knc_vsngd: prev.has_knc_vsngd ?? false
         };
       });
       setCollectives(mergedCollectives);
@@ -271,6 +289,54 @@ export default function AdminAwardEvaluation() {
     });
   }, [individuals, searchTerm, deptFilter, awardFilter, onlyWarnings]);
 
+  const handleImportHistoryFile = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setImportingExcel(true);
+    try {
+      const res = await parseHistoryImportExcel(file, individuals);
+      setIndividuals(res.updatedIndividuals);
+      const warnMsg = res.unmatchedNames.length > 0
+        ? `\nKhông khớp được ${res.unmatchedNames.length} tên: ${res.unmatchedNames.slice(0, 5).join(', ')}${res.unmatchedNames.length > 5 ? '...' : ''}`
+        : '';
+      alert(`Đã nhập dữ liệu lịch sử thành công cho ${res.matchedCount}/${individuals.length} viên chức!${warnMsg}\n\nHãy bấm "Lưu Hồ Sơ Bình Xét" để lưu lên máy chủ.`);
+    } catch (err) {
+      alert('Lỗi đọc file Excel: ' + err.message);
+    } finally {
+      setImportingExcel(false);
+    }
+  };
+
+  const forecastSummary = useMemo(() => {
+    let eligibleCount = 0;
+    let nearEligibleCount = 0;
+    let hasHistoryCount = 0;
+    const byId = new Map();
+    individuals.forEach(ind => {
+      const fc = computeAwardForecast(ind);
+      byId.set(String(ind.id), fc);
+      if (fc.eligibleNow.length > 0) eligibleCount += 1;
+      else if (fc.cstdStreak === 1 || (fc.yearsInEdu >= 17 && fc.yearsInEdu < 20 && !ind.has_knc_vsngd)) nearEligibleCount += 1;
+      if (ind.start_edu_year || Object.values(ind.history_years || {}).some(v => v && v !== 'NONE')) {
+        hasHistoryCount += 1;
+      }
+    });
+    return { eligibleCount, nearEligibleCount, hasHistoryCount, byId };
+  }, [individuals]);
+
+  const filteredForecastIndividuals = useMemo(() => {
+    return individuals.filter(ind => {
+      const matchSearch = !searchTerm.trim() ||
+        ind.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        ind.department.toLowerCase().includes(searchTerm.toLowerCase());
+      const matchDept = deptFilter === 'ALL' || ind.department === deptFilter;
+      const fc = forecastSummary.byId.get(String(ind.id));
+      const matchEligible = !onlyEligibleNow || (fc && fc.eligibleNow.length > 0);
+      return matchSearch && matchDept && matchEligible;
+    });
+  }, [individuals, searchTerm, deptFilter, onlyEligibleNow, forecastSummary]);
+
   return (
     <Layout title="Xét Thi Đua & Khen Thưởng (NĐ 368/2026)">
       {/* HEADER */}
@@ -359,6 +425,7 @@ export default function AdminAwardEvaluation() {
         {[
           { key: 'individuals', label: `👤 Bình Xét Cá Nhân (${individuals.length})`, icon: Users },
           { key: 'collectives', label: `🏫 Bình Xét Tập Thể (${collectives.length})`, icon: Building2 },
+          { key: 'history_forecast', label: `🔮 Lịch Sử & Dự Báo NĐ 368 (${forecastSummary.eligibleCount} đủ ĐK)`, icon: TrendingUp },
           { key: 'council', label: '⚖️ Hội Đồng TĐKT & Quy Trình 6 Bước', icon: Scale },
           { key: 'exports', label: '📄 Xuất Hồ Sơ & Văn Bản NĐ 30', icon: FileText }
         ].map(tab => (
@@ -445,7 +512,55 @@ export default function AdminAwardEvaluation() {
                     const validation = validateIndividualAward(ind);
                     const tierMeta = getAwardTierMeta(ind.proposed_award, false);
                     const bonus = calcRoundedBonus(tierMeta.coef, BASE_SALARY_2026);
-                    return (
+                    const handleImportHistoryFile = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setImportingExcel(true);
+    try {
+      const res = await parseHistoryImportExcel(file, individuals);
+      setIndividuals(res.updatedIndividuals);
+      const warnMsg = res.unmatchedNames.length > 0
+        ? `\nKhông khớp được ${res.unmatchedNames.length} tên: ${res.unmatchedNames.slice(0, 5).join(', ')}${res.unmatchedNames.length > 5 ? '...' : ''}`
+        : '';
+      alert(`Đã nhập dữ liệu lịch sử thành công cho ${res.matchedCount}/${individuals.length} viên chức!${warnMsg}\n\nHãy bấm "Lưu Hồ Sơ Bình Xét" để lưu lên máy chủ.`);
+    } catch (err) {
+      alert('Lỗi đọc file Excel: ' + err.message);
+    } finally {
+      setImportingExcel(false);
+    }
+  };
+
+  const forecastSummary = useMemo(() => {
+    let eligibleCount = 0;
+    let nearEligibleCount = 0;
+    let hasHistoryCount = 0;
+    const byId = new Map();
+    individuals.forEach(ind => {
+      const fc = computeAwardForecast(ind);
+      byId.set(String(ind.id), fc);
+      if (fc.eligibleNow.length > 0) eligibleCount += 1;
+      else if (fc.cstdStreak === 1 || (fc.yearsInEdu >= 17 && fc.yearsInEdu < 20 && !ind.has_knc_vsngd)) nearEligibleCount += 1;
+      if (ind.start_edu_year || Object.values(ind.history_years || {}).some(v => v && v !== 'NONE')) {
+        hasHistoryCount += 1;
+      }
+    });
+    return { eligibleCount, nearEligibleCount, hasHistoryCount, byId };
+  }, [individuals]);
+
+  const filteredForecastIndividuals = useMemo(() => {
+    return individuals.filter(ind => {
+      const matchSearch = !searchTerm.trim() ||
+        ind.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        ind.department.toLowerCase().includes(searchTerm.toLowerCase());
+      const matchDept = deptFilter === 'ALL' || ind.department === deptFilter;
+      const fc = forecastSummary.byId.get(String(ind.id));
+      const matchEligible = !onlyEligibleNow || (fc && fc.eligibleNow.length > 0);
+      return matchSearch && matchDept && matchEligible;
+    });
+  }, [individuals, searchTerm, deptFilter, onlyEligibleNow, forecastSummary]);
+
+  return (
                       <tr key={ind.id} style={{ borderBottom: '1px solid #f1f5f9', backgroundColor: !validation.valid ? '#fef2f2' : 'transparent' }}>
                         <td style={{ padding: '8px', color: '#64748b' }}>{idx + 1}</td>
                         <td style={{ padding: '8px' }}>
@@ -697,7 +812,55 @@ export default function AdminAwardEvaluation() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
               {DAK_LAK_TIMELINE_STEPS.map(st => {
                 const done = !!timelineStatus[st.id];
-                return (
+                const handleImportHistoryFile = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setImportingExcel(true);
+    try {
+      const res = await parseHistoryImportExcel(file, individuals);
+      setIndividuals(res.updatedIndividuals);
+      const warnMsg = res.unmatchedNames.length > 0
+        ? `\nKhông khớp được ${res.unmatchedNames.length} tên: ${res.unmatchedNames.slice(0, 5).join(', ')}${res.unmatchedNames.length > 5 ? '...' : ''}`
+        : '';
+      alert(`Đã nhập dữ liệu lịch sử thành công cho ${res.matchedCount}/${individuals.length} viên chức!${warnMsg}\n\nHãy bấm "Lưu Hồ Sơ Bình Xét" để lưu lên máy chủ.`);
+    } catch (err) {
+      alert('Lỗi đọc file Excel: ' + err.message);
+    } finally {
+      setImportingExcel(false);
+    }
+  };
+
+  const forecastSummary = useMemo(() => {
+    let eligibleCount = 0;
+    let nearEligibleCount = 0;
+    let hasHistoryCount = 0;
+    const byId = new Map();
+    individuals.forEach(ind => {
+      const fc = computeAwardForecast(ind);
+      byId.set(String(ind.id), fc);
+      if (fc.eligibleNow.length > 0) eligibleCount += 1;
+      else if (fc.cstdStreak === 1 || (fc.yearsInEdu >= 17 && fc.yearsInEdu < 20 && !ind.has_knc_vsngd)) nearEligibleCount += 1;
+      if (ind.start_edu_year || Object.values(ind.history_years || {}).some(v => v && v !== 'NONE')) {
+        hasHistoryCount += 1;
+      }
+    });
+    return { eligibleCount, nearEligibleCount, hasHistoryCount, byId };
+  }, [individuals]);
+
+  const filteredForecastIndividuals = useMemo(() => {
+    return individuals.filter(ind => {
+      const matchSearch = !searchTerm.trim() ||
+        ind.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        ind.department.toLowerCase().includes(searchTerm.toLowerCase());
+      const matchDept = deptFilter === 'ALL' || ind.department === deptFilter;
+      const fc = forecastSummary.byId.get(String(ind.id));
+      const matchEligible = !onlyEligibleNow || (fc && fc.eligibleNow.length > 0);
+      return matchSearch && matchDept && matchEligible;
+    });
+  }, [individuals, searchTerm, deptFilter, onlyEligibleNow, forecastSummary]);
+
+  return (
                   <label key={st.id} style={{
                     display: 'flex',
                     alignItems: 'flex-start',
@@ -779,6 +942,170 @@ export default function AdminAwardEvaluation() {
             <div style={{ marginTop: '14px', padding: '10px 12px', borderRadius: '8px', backgroundColor: '#f0fdf4', border: '1px solid #bbf7d0', fontSize: '12px', color: '#166534' }}>
               ✅ <strong>Zero-Deprecated Law:</strong> Đã loại bỏ hoàn toàn viện dẫn NĐ 98/2023/NĐ-CP, NĐ 152/2025/NĐ-CP và NĐ 73/2024/NĐ-CP.
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 5: MULTI-YEAR HISTORY & FORECAST (NĐ 368/2026) */}
+      {activeTab === 'history_forecast' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          {/* Summary & Import/Export Toolbar */}
+          <div className="glass" style={{ padding: '1.2rem', borderRadius: '14px', backgroundColor: '#ffffff', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '16px', color: '#0f172a' }}>
+                  🔮 Lịch Sử Thi Đua Nhiều Năm &amp; Dự Báo Khen Thưởng (Nghị định 368/2026/NĐ-CP)
+                </h3>
+                <p style={{ margin: '4px 0 0 0', fontSize: '12.5px', color: '#475569' }}>
+                  Tải file mẫu đã điền sẵn <strong>{individuals.length} viên chức</strong>, cập nhật dữ liệu các năm cũ rồi Import lại để dự báo danh hiệu đủ điều kiện năm nay &amp; lộ trình tích lũy.
+                </p>
+              </div>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={() => exportHistoryTemplateExcel({ individuals })}
+                  style={{ padding: '8px 14px', borderRadius: '8px', border: '1px solid #0284c7', backgroundColor: '#e0f2fe', color: '#0369a1', fontWeight: 'bold', fontSize: '12.5px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
+                >
+                  <Download size={15} /> Tải File Excel Mẫu (Có sẵn {individuals.length} VC)
+                </button>
+                <label style={{ padding: '8px 14px', borderRadius: '8px', border: 'none', backgroundColor: '#7c3aed', color: '#ffffff', fontWeight: 'bold', fontSize: '12.5px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <Upload size={15} /> {importingExcel ? 'Đang đọc...' : 'Import Excel Lịch Sử'}
+                  <input type="file" accept=".xlsx,.xls" onChange={handleImportHistoryFile} style={{ display: 'none' }} />
+                </label>
+                <button
+                  type="button"
+                  onClick={() => exportForecastExcel({ individuals })}
+                  style={{ padding: '8px 14px', borderRadius: '8px', border: 'none', backgroundColor: '#15803d', color: '#ffffff', fontWeight: 'bold', fontSize: '12.5px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
+                >
+                  <FileSpreadsheet size={15} /> Xuất Excel Dự Báo
+                </button>
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '10px' }}>
+              <div style={{ padding: '10px 14px', borderRadius: '10px', backgroundColor: '#f0fdf4', border: '1px solid #bbf7d0' }}>
+                <div style={{ fontSize: '11px', fontWeight: 'bold', color: '#166534' }}>ĐỦ ĐIỀU KIỆN KHEN THƯỞNG NĂM NAY</div>
+                <div style={{ fontSize: '22px', fontWeight: '900', color: '#15803d' }}>{forecastSummary.eligibleCount} <span style={{ fontSize: '12px', fontWeight: 'normal' }}>viên chức</span></div>
+              </div>
+              <div style={{ padding: '10px 14px', borderRadius: '10px', backgroundColor: '#fffbeb', border: '1px solid #fde68a' }}>
+                <div style={{ fontSize: '11px', fontWeight: 'bold', color: '#92400e' }}>SẮP ĐỦ MỐC (CẦN TÍCH LŨY THÊM)</div>
+                <div style={{ fontSize: '22px', fontWeight: '900', color: '#b45309' }}>{forecastSummary.nearEligibleCount} <span style={{ fontSize: '12px', fontWeight: 'normal' }}>viên chức</span></div>
+              </div>
+              <div style={{ padding: '10px 14px', borderRadius: '10px', backgroundColor: '#f8fafc', border: '1px solid #cbd5e1' }}>
+                <div style={{ fontSize: '11px', fontWeight: 'bold', color: '#475569' }}>ĐÃ CÓ DỮ LIỆU LỊCH SỬ / THÂM NIÊN</div>
+                <div style={{ fontSize: '22px', fontWeight: '900', color: '#0f172a' }}>{forecastSummary.hasHistoryCount} <span style={{ fontSize: '12px', fontWeight: 'normal' }}>/ {individuals.length}</span></div>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', backgroundColor: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '7px 10px', minWidth: '220px' }}>
+                <Search size={15} color="#64748b" />
+                <input
+                  type="text"
+                  placeholder="Tìm tên viên chức, tổ..."
+                  value={searchTerm}
+                  onChange={e => setSearchTerm(e.target.value)}
+                  style={{ border: 'none', outline: 'none', background: 'transparent', width: '100%', fontSize: '13px' }}
+                />
+              </div>
+              <select value={deptFilter} onChange={e => setDeptFilter(e.target.value)} style={styles.select}>
+                <option value="ALL">Tất cả Tổ / Đơn vị</option>
+                {uniqueDepts.map(d => <option key={d} value={d}>{d}</option>)}
+              </select>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '12.5px', color: '#15803d', fontWeight: 'bold', cursor: 'pointer' }}>
+                <input type="checkbox" checked={onlyEligibleNow} onChange={e => setOnlyEligibleNow(e.target.checked)} />
+                Chỉ hiện người ĐỦ ĐIỀU KIỆN năm nay
+              </label>
+            </div>
+          </div>
+
+          {/* Matrix Table */}
+          <div className="glass" style={{ padding: '1.2rem', borderRadius: '14px', backgroundColor: '#ffffff', overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
+              <thead>
+                <tr style={{ backgroundColor: '#f8fafc', borderBottom: '2px solid #cbd5e1', textAlign: 'left', color: '#334155' }}>
+                  <th style={{ padding: '8px' }}>Viên chức</th>
+                  <th style={{ padding: '8px', width: '78px' }}>Năm vào ngành</th>
+                  {HISTORY_SCHOOL_YEARS.map(y => (
+                    <th key={y} style={{ padding: '8px', minWidth: '95px' }}>{y}</th>
+                  ))}
+                  <th style={{ padding: '8px', minWidth: '130px' }}>Đã từng đạt</th>
+                  <th style={{ padding: '8px', minWidth: '210px' }}>Dự báo Đủ ĐK (2026–2027)</th>
+                  <th style={{ padding: '8px', minWidth: '230px' }}>Lộ trình tích lũy tiếp theo</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredForecastIndividuals.map(ind => {
+                  const fc = forecastSummary.byId.get(String(ind.id)) || { eligibleNow: [], nextRoadmap: [], yearsInEdu: 0 };
+                  const h = ind.history_years || {};
+                  return (
+                    <tr key={ind.id} style={{ borderBottom: '1px solid #f1f5f9', backgroundColor: fc.eligibleNow.length > 0 ? '#f0fdf4' : 'transparent' }}>
+                      <td style={{ padding: '8px' }}>
+                        <div style={{ fontWeight: '800', color: '#0f172a' }}>{ind.name}</div>
+                        <div style={{ fontSize: '11px', color: '#64748b' }}>{ind.department}</div>
+                      </td>
+                      <td style={{ padding: '8px' }}>
+                        <input
+                          type="number"
+                          placeholder="VD: 2006"
+                          value={ind.start_edu_year || ''}
+                          onChange={e => updateIndividual(ind.id, { start_edu_year: e.target.value })}
+                          style={{ ...styles.cellInput, width: '70px', textAlign: 'center' }}
+                        />
+                        {fc.yearsInEdu > 0 && (
+                          <div style={{ fontSize: '10.5px', color: '#0369a1', marginTop: '2px', textAlign: 'center' }}>{fc.yearsInEdu} năm</div>
+                        )}
+                      </td>
+                      {HISTORY_SCHOOL_YEARS.map(y => (
+                        <td key={y} style={{ padding: '6px' }}>
+                          <select
+                            value={h[y] || 'NONE'}
+                            onChange={e => updateIndividual(ind.id, { history_years: { ...h, [y]: e.target.value } })}
+                            style={{
+                              ...styles.cellSelect,
+                              width: '100%',
+                              fontSize: '11px',
+                              backgroundColor: (h[y] === 'CSTDCS' || h[y] === 'CSTD_TINH') ? '#fef3c7' : h[y] === 'LDTT' ? '#e0f2fe' : '#ffffff'
+                            }}
+                          >
+                            {HISTORY_YEAR_OPTIONS.map(o => <option key={o.key} value={o.key}>{o.short}</option>)}
+                          </select>
+                        </td>
+                      ))}
+                      <td style={{ padding: '8px', fontSize: '11px' }}>
+                        <label style={{ display: 'block', cursor: 'pointer' }}>
+                          <input type="checkbox" checked={!!ind.has_bk_tinh_bo} onChange={e => updateIndividual(ind.id, { has_bk_tinh_bo: e.target.checked })} /> BK Tỉnh/Bộ
+                        </label>
+                        <label style={{ display: 'block', cursor: 'pointer' }}>
+                          <input type="checkbox" checked={!!ind.has_bk_thu_tuong} onChange={e => updateIndividual(ind.id, { has_bk_thu_tuong: e.target.checked })} /> BK Thủ tướng
+                        </label>
+                        <label style={{ display: 'block', cursor: 'pointer' }}>
+                          <input type="checkbox" checked={!!ind.has_knc_vsngd} onChange={e => updateIndividual(ind.id, { has_knc_vsngd: e.target.checked })} /> KNC VSNGD
+                        </label>
+                      </td>
+                      <td style={{ padding: '8px' }}>
+                        {fc.eligibleNow.length > 0 ? (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                            {fc.eligibleNow.map((msg, i) => (
+                              <span key={i} style={{ fontSize: '11px', fontWeight: 'bold', color: '#166534', backgroundColor: '#dcfce7', padding: '3px 6px', borderRadius: '6px', border: '1px solid #86efac' }}>
+                                ✅ {msg}
+                              </span>
+                            ))}
+                          </div>
+                        ) : (
+                          <span style={{ fontSize: '11px', color: '#94a3b8' }}>Chưa đủ mốc cấp cao</span>
+                        )}
+                      </td>
+                      <td style={{ padding: '8px', fontSize: '11px', color: '#475569', lineHeight: 1.4 }}>
+                        {fc.nextRoadmap.map((r, i) => (
+                          <div key={i}>• {r}</div>
+                        ))}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         </div>
       )}
