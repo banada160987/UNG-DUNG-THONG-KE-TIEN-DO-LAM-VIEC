@@ -63,6 +63,7 @@ const AdminQRScanner = lazy(() => import('./pages/AdminQRScanner'));
 const StudentDashboard = lazy(() => import('./pages/StudentDashboard'));
 const PublicEmulationScoring = lazy(() => import('./pages/PublicEmulationScoring'));
 const AdminEmulation = lazy(() => import('./pages/AdminEmulation'));
+const AdminAwardEvaluation = lazy(() => import('./pages/AdminAwardEvaluation'));
 const AdminMenuConfig = lazy(() => import('./pages/AdminMenuConfig'));
 const AdminDigitalVault = lazy(() => import('./pages/AdminDigitalVault'));
 const AppHub = lazy(() => import('./pages/AppHub'));
@@ -311,6 +312,7 @@ function App() {
               <Route path="/admin/dvc" element={<AdminPublicServices />} />
               <Route path="/admin/chat" element={<InternalChatPage />} />
               <Route path="/admin/emulation" element={permissions.canViewEmulation ? <AdminEmulation /> : <Navigate to="/admin/committee" replace />} />
+              <Route path="/admin/xet-thi-dua-khen-thuong" element={(role === 'admin' || role === 'secretary' || permissions.canViewDocs) ? <AdminAwardEvaluation /> : <Navigate to="/admin/committee" replace />} />
               <Route path="/admin/students" element={permissions.canViewStudents ? <AdminStudents /> : <Navigate to="/admin/committee" replace />} />
               <Route path="/admin/bus" element={permissions.canViewStudents ? <AdminBus /> : <Navigate to="/admin/committee" replace />} />
               <Route path="/admin/parking" element={permissions.canViewStudents ? <AdminParking /> : <Navigate to="/admin/committee" replace />} />
