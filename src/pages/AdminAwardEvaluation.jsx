@@ -11,6 +11,8 @@ import {
   LEGAL_BASIS_LIST,
   QUALITY_RATINGS,
   INDIVIDUAL_AWARD_TIERS,
+  BASE_TITLE_TIERS,
+  HIGHER_AWARD_TIERS,
   COLLECTIVE_AWARD_TIERS,
   DEFAULT_COUNCIL_MEMBERS,
   DAK_LAK_TIMELINE_STEPS,
@@ -18,6 +20,9 @@ import {
   HISTORY_YEAR_OPTIONS,
   calcRoundedBonus,
   getAwardTierMeta,
+  normalizeIndividualAwardFields,
+  calcEffectiveIndividualBonus,
+  rankCstdcsCandidates,
   validateIndividualAward,
   computeCstdCapStats,
   validateCollectiveAward,
@@ -58,6 +63,11 @@ export default function AdminAwardEvaluation() {
   const [onlyWarnings, setOnlyWarnings] = useState(false);
   const [onlyEligibleNow, setOnlyEligibleNow] = useState(false);
   const [importingExcel, setImportingExcel] = useState(false);
+  const [showCstdRankModal, setShowCstdRankModal] = useState(false);
+  const [publicNoticeDate, setPublicNoticeDate] = useState('');
+  const [totalFundBudget, setTotalFundBudget] = useState(50000000);
+  const [selectedExportDept, setSelectedExportDept] = useState('');
+  const [selectedExportPersonId, setSelectedExportPersonId] = useState('');
 
   useEffect(() => {
     loadInitialData();
@@ -104,10 +114,13 @@ export default function AdminAwardEvaluation() {
       if (savedPayload?.timelineStatus) {
         setTimelineStatus(savedPayload.timelineStatus);
       }
+      if (savedPayload?.publicNoticeDate) setPublicNoticeDate(savedPayload.publicNoticeDate);
+      if (savedPayload?.totalFundBudget !== undefined) setTotalFundBudget(Number(savedPayload.totalFundBudget) || 50000000);
 
       const staffRows = (!staffRes.error && staffRes.data) ? staffRes.data : [];
       const mergedIndividuals = staffRows.map(st => {
         const prev = savedIndMap.get(String(st.id)) || {};
+        const norm = normalizeIndividualAwardFields(prev);
         return {
           id: st.id,
           name: st.name || '',
@@ -120,7 +133,8 @@ export default function AdminAwardEvaluation() {
           is_maternity_leave: prev.is_maternity_leave ?? false,
           is_probation_under_6_months: prev.is_probation_under_6_months ?? false,
           is_under_discipline_or_probe: prev.is_under_discipline_or_probe ?? false,
-          proposed_award: prev.proposed_award || 'NONE',
+          proposed_award: norm.baseTitle,
+          higher_award: norm.higherAward,
           council_vote_percent: prev.council_vote_percent ?? 100,
           start_edu_year: prev.start_edu_year || '',
           history_years: prev.history_years || {},
@@ -166,6 +180,8 @@ export default function AdminAwardEvaluation() {
       collectives,
       councilMembers,
       timelineStatus,
+      publicNoticeDate,
+      totalFundBudget,
       updatedAt: new Date().toISOString()
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
@@ -236,9 +252,9 @@ export default function AdminAwardEvaluation() {
       const st = map.get(dept);
       st.totalStaff += 1;
       if (ind.gender === 'F') st.femaleCount += 1;
-      const meta = getAwardTierMeta(ind.proposed_award, false);
-      if (meta.countsAsLdtt) st.ldttCount += 1;
-      if (meta.countsAsCstd) st.cstdcsCount += 1;
+      const { baseTitle, higherAward } = normalizeIndividualAwardFields(ind);
+      if (baseTitle === 'LDTT' || baseTitle === 'CSTDCS' || higherAward !== 'NONE') st.ldttCount += 1;
+      if (baseTitle === 'CSTDCS') st.cstdcsCount += 1;
     });
     map.forEach(st => {
       st.ldttRatio = st.totalStaff > 0 ? Math.round((st.ldttCount / st.totalStaff) * 100) : 0;
@@ -268,12 +284,13 @@ export default function AdminAwardEvaluation() {
     let totalAwarded = 0;
 
     individuals.forEach(ind => {
-      const meta = getAwardTierMeta(ind.proposed_award, false);
-      if (ind.proposed_award && ind.proposed_award !== 'NONE') {
+      const { baseTitle, higherAward } = normalizeIndividualAwardFields(ind);
+      const { bonusAmount } = calcEffectiveIndividualBonus(ind, BASE_SALARY_2026);
+      if (baseTitle !== 'NONE' || higherAward !== 'NONE') {
         totalAwarded += 1;
         if (ind.gender === 'F') femaleAwarded += 1;
       }
-      indBonus += calcRoundedBonus(meta.coef, BASE_SALARY_2026);
+      indBonus += bonusAmount;
       const val = validateIndividualAward(ind);
       if (!val.valid) warningCount += 1;
     });
@@ -300,11 +317,49 @@ export default function AdminAwardEvaluation() {
         ind.department.toLowerCase().includes(searchTerm.toLowerCase()) ||
         (ind.initiative_title || '').toLowerCase().includes(searchTerm.toLowerCase());
       const matchDept = deptFilter === 'ALL' || ind.department === deptFilter;
-      const matchAward = awardFilter === 'ALL' || ind.proposed_award === awardFilter;
+      const { baseTitle, higherAward } = normalizeIndividualAwardFields(ind);
+      const matchAward = awardFilter === 'ALL' || baseTitle === awardFilter || higherAward === awardFilter;
       const matchWarn = !onlyWarnings || !validateIndividualAward(ind).valid;
       return matchSearch && matchDept && matchAward && matchWarn;
     });
   }, [individuals, searchTerm, deptFilter, awardFilter, onlyWarnings]);
+
+  const cstdCandidates = useMemo(() => rankCstdcsCandidates(individuals), [individuals]);
+
+  const applyTopCstdcsSelection = () => {
+    const limit = capStats.maxCstdcsAllowed;
+    if (limit <= 0) {
+      alert('Hiện chưa có đủ số lượng Lao động tiên tiến (tối thiểu 10 LĐTT để có 1 suất CSTĐCS theo trần 10%).');
+      return;
+    }
+    const topIds = new Set(cstdCandidates.slice(0, limit).map(c => String(c.id)));
+    if (!window.confirm(`Áp dụng chọn ${topIds.size} ứng viên đứng đầu bảng ưu tiên (trong trần tối đa ${limit} suất) làm Chiến sĩ thi đua cơ sở? Các ứng viên đủ điều kiện còn lại sẽ giữ mức Lao động tiên tiến.`)) {
+      return;
+    }
+    setIndividuals(prev => prev.map(ind => {
+      if (topIds.has(String(ind.id))) {
+        return { ...ind, proposed_award: 'CSTDCS' };
+      }
+      if (ind.proposed_award === 'CSTDCS') {
+        return { ...ind, proposed_award: 'LDTT' };
+      }
+      return ind;
+    }));
+    setShowCstdRankModal(false);
+  };
+
+  const addWorkingDaysStr = (startStr, workingDays) => {
+    if (!startStr) return '';
+    const d = new Date(startStr);
+    if (isNaN(d.getTime())) return '';
+    let added = 0;
+    while (added < workingDays) {
+      d.setDate(d.getDate() + 1);
+      const day = d.getDay();
+      if (day !== 0 && day !== 6) added += 1;
+    }
+    return d.toLocaleDateString('vi-VN');
+  };
 
   const handleImportHistoryFile = async (e) => {
     const file = e.target.files?.[0];
@@ -498,13 +553,22 @@ export default function AdminAwardEvaluation() {
               </label>
             </div>
 
-            <button
-              type="button"
-              onClick={handleBulkSetDefaultLdtt}
-              style={{ padding: '8px 14px', borderRadius: '8px', border: '1px solid #0284c7', backgroundColor: '#e0f2fe', color: '#0369a1', fontWeight: 'bold', fontSize: '12.5px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px' }}
-            >
-              <Sparkles size={14} /> Đề xuất LĐTT hàng loạt
-            </button>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={handleBulkSetDefaultLdtt}
+                style={{ padding: '8px 14px', borderRadius: '8px', border: '1px solid #0284c7', backgroundColor: '#e0f2fe', color: '#0369a1', fontWeight: 'bold', fontSize: '12.5px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px' }}
+              >
+                <Sparkles size={14} /> Đề xuất LĐTT hàng loạt
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowCstdRankModal(true)}
+                style={{ padding: '8px 14px', borderRadius: '8px', border: '1px solid #b45309', backgroundColor: '#fef3c7', color: '#92400e', fontWeight: 'bold', fontSize: '12.5px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px' }}
+              >
+                <Award size={14} /> Gợi ý CSTĐCS (Trần 10%: {capStats.maxCstdcsAllowed})
+              </button>
+            </div>
           </div>
 
           {loading ? (
@@ -527,8 +591,8 @@ export default function AdminAwardEvaluation() {
                 <tbody>
                   {filteredIndividuals.map((ind, idx) => {
                     const validation = validateIndividualAward(ind);
-                    const tierMeta = getAwardTierMeta(ind.proposed_award, false);
-                    const bonus = calcRoundedBonus(tierMeta.coef, BASE_SALARY_2026);
+                    const { baseTitle, higherAward } = normalizeIndividualAwardFields(ind);
+                    const { bonusAmount, appliedLabel } = calcEffectiveIndividualBonus(ind, BASE_SALARY_2026);
                     return (
                       <tr key={ind.id} style={{ borderBottom: '1px solid #f1f5f9', backgroundColor: !validation.valid ? '#fef2f2' : 'transparent' }}>
                         <td style={{ padding: '8px', color: '#64748b' }}>{idx + 1}</td>
@@ -590,19 +654,33 @@ export default function AdminAwardEvaluation() {
                             </label>
                           </div>
                         </td>
-                        <td style={{ padding: '8px' }}>
-                          <select
-                            value={ind.proposed_award}
-                            onChange={e => updateIndividual(ind.id, { proposed_award: e.target.value })}
-                            style={{
-                              ...styles.cellSelect,
-                              fontWeight: 'bold',
-                              backgroundColor: ind.proposed_award === 'CSTDCS' ? '#fef3c7' : ind.proposed_award === 'LDTT' ? '#e0f2fe' : '#ffffff',
-                              color: ind.proposed_award === 'CSTDCS' ? '#92400e' : '#0f172a'
-                            }}
-                          >
-                            {INDIVIDUAL_AWARD_TIERS.map(t => <option key={t.key} value={t.key}>{t.label}</option>)}
-                          </select>
+                        <td style={{ padding: '8px', minWidth: '220px' }}>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                            <select
+                              value={baseTitle}
+                              onChange={e => updateIndividual(ind.id, { proposed_award: e.target.value })}
+                              style={{
+                                ...styles.cellSelect,
+                                fontWeight: 'bold',
+                                backgroundColor: baseTitle === 'CSTDCS' ? '#fef3c7' : baseTitle === 'LDTT' ? '#e0f2fe' : '#ffffff',
+                                color: baseTitle === 'CSTDCS' ? '#92400e' : '#0f172a'
+                              }}
+                            >
+                              {BASE_TITLE_TIERS.map(t => <option key={t.key} value={t.key}>{t.label}</option>)}
+                            </select>
+                            <select
+                              value={higherAward}
+                              onChange={e => updateIndividual(ind.id, { higher_award: e.target.value })}
+                              style={{
+                                ...styles.cellSelect,
+                                fontSize: '11.5px',
+                                backgroundColor: higherAward !== 'NONE' ? '#f3e8ff' : '#f8fafc',
+                                color: higherAward !== 'NONE' ? '#6b21a8' : '#64748b'
+                              }}
+                            >
+                              {HIGHER_AWARD_TIERS.map(t => <option key={t.key} value={t.key}>{t.label}</option>)}
+                            </select>
+                          </div>
                         </td>
                         <td style={{ padding: '8px', width: '75px' }}>
                           <input
@@ -614,8 +692,13 @@ export default function AdminAwardEvaluation() {
                             style={{ ...styles.cellInput, width: '60px', textAlign: 'center' }}
                           />
                         </td>
-                        <td style={{ padding: '8px', textAlign: 'right', fontWeight: '800', color: bonus > 0 ? '#b45309' : '#94a3b8' }}>
-                          {bonus > 0 ? bonus.toLocaleString('vi-VN') : '-'}
+                        <td style={{ padding: '8px', textAlign: 'right', fontWeight: '800', color: bonusAmount > 0 ? '#b45309' : '#94a3b8' }}>
+                          <div>{bonusAmount > 0 ? bonusAmount.toLocaleString('vi-VN') : '-'}</div>
+                          {bonusAmount > 0 && baseTitle !== 'NONE' && higherAward !== 'NONE' && (
+                            <div style={{ fontSize: '10px', color: '#64748b', fontWeight: 'normal' }} title="Mục VI HD 3492: Cùng thời điểm chỉ nhận mức cao nhất">
+                              Mức cao nhất ({appliedLabel})
+                            </div>
+                          )}
                         </td>
                       </tr>
                     );
@@ -809,6 +892,45 @@ export default function AdminAwardEvaluation() {
                 );
               })}
             </div>
+
+            {/* NIÊM YẾT CÔNG KHAI & QUỸ TĐKT 20% */}
+            <div style={{ marginTop: '16px', paddingTop: '14px', borderTop: '1px dashed #cbd5e1', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
+              <div style={{ padding: '10px 12px', borderRadius: '10px', backgroundColor: '#f0f9ff', border: '1px solid #bae6fd' }}>
+                <div style={{ fontSize: '12px', fontWeight: '800', color: '#0369a1', marginBottom: '6px' }}>📢 Niêm yết Công khai (NĐ 368 &amp; HD 3492)</div>
+                <label style={{ fontSize: '11.5px', color: '#334155', display: 'block', marginBottom: '4px' }}>Ngày bắt đầu niêm yết:</label>
+                <input
+                  type="date"
+                  value={publicNoticeDate}
+                  onChange={e => setPublicNoticeDate(e.target.value)}
+                  style={{ ...styles.cellInput, backgroundColor: '#ffffff' }}
+                />
+                {publicNoticeDate ? (
+                  <div style={{ fontSize: '11px', color: '#0369a1', marginTop: '6px', lineHeight: 1.45 }}>
+                    • Đủ <strong>05 ngày làm việc</strong> (Bằng khen Bộ GD&amp;ĐT): <strong>{addWorkingDaysStr(publicNoticeDate, 5)}</strong><br />
+                    • Đủ <strong>10 ngày làm việc</strong> (Cấp Nhà nước): <strong>{addWorkingDaysStr(publicNoticeDate, 10)}</strong>
+                  </div>
+                ) : (
+                  <div style={{ fontSize: '11px', color: '#64748b', marginTop: '6px' }}>Chọn ngày niêm yết để tự tính hạn họp bỏ phiếu.</div>
+                )}
+              </div>
+
+              <div style={{ padding: '10px 12px', borderRadius: '10px', backgroundColor: '#fffbeb', border: '1px solid #fde68a' }}>
+                <div style={{ fontSize: '12px', fontWeight: '800', color: '#92400e', marginBottom: '6px' }}>💰 Quản trị Quỹ TĐKT (Trích tối đa 20%)</div>
+                <label style={{ fontSize: '11.5px', color: '#334155', display: 'block', marginBottom: '4px' }}>Tổng Quỹ TĐKT năm học (VNĐ):</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="100000"
+                  value={totalFundBudget}
+                  onChange={e => setTotalFundBudget(Number(e.target.value) || 0)}
+                  style={{ ...styles.cellInput, backgroundColor: '#ffffff', fontWeight: 'bold' }}
+                />
+                <div style={{ fontSize: '11px', color: '#78350f', marginTop: '6px', lineHeight: 1.45 }}>
+                  • Trích tối đa 20% phát động/tổng kết: <strong>{Math.floor(totalFundBudget * 0.2).toLocaleString('vi-VN')} đ</strong><br />
+                  • Dự toán chi thưởng hiện tại: <strong style={{ color: totalBonusStats.grandTotalBonus > totalFundBudget ? '#dc2626' : '#15803d' }}>{totalBonusStats.grandTotalBonus.toLocaleString('vi-VN')} đ</strong>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       )}
@@ -819,43 +941,91 @@ export default function AdminAwardEvaluation() {
           <div className="glass" style={{ padding: '1.25rem', borderRadius: '14px', backgroundColor: '#ffffff' }}>
             <h3 style={{ marginTop: 0, fontSize: '16px', color: '#0f172a' }}>📄 Xuất Bộ Hồ Sơ Thi Đua – Khen Thưởng Chuẩn NĐ 30</h3>
             <p style={{ fontSize: '13px', color: '#475569' }}>
-              Văn bản xuất ra tuân thủ Nghị định 30/2020/NĐ-CP (không tô màu nền tiêu đề bảng Word, sử dụng danh xưng "viên chức, người lao động", Hiệu trưởng Lê Thị Thảo ký).
+              Đầy đủ 6 biểu mẫu Word chuẩn Nghị định 30/2020/NĐ-CP (không tô màu nền tiêu đề bảng, không viết tắt căn cứ, Hiệu trưởng Lê Thị Thảo ký) &amp; 2 bộ Excel công thức động.
             </p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '14px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '9px', marginTop: '12px' }}>
+              <button
+                type="button"
+                onClick={() => exportAwardWordDoc({ docType: 'council_decision', individuals, collectives: collectivesWithStats, councilMembers, schoolYear })}
+                style={styles.exportBtn('#475569')}
+              >
+                <FileText size={16} /> 1. Quyết Định Kiện Toàn Hội Đồng TĐKT (Không có Công đoàn) (.doc)
+              </button>
+
+              <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                <select
+                  value={selectedExportDept}
+                  onChange={e => setSelectedExportDept(e.target.value)}
+                  style={{ ...styles.select, flex: 1 }}
+                >
+                  <option value="">-- Chọn Tổ bình xét (Mặc định: Tất cả) --</option>
+                  {uniqueDepts.map(d => <option key={d} value={d}>{d}</option>)}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => exportAwardWordDoc({ docType: 'dept_minutes', individuals, collectives: collectivesWithStats, councilMembers, schoolYear, targetDept: selectedExportDept })}
+                  style={styles.exportBtn('#0284c7')}
+                >
+                  <FileText size={16} /> 2. Biên Bản Họp Tổ (.doc)
+                </button>
+              </div>
+
               <button
                 type="button"
                 onClick={() => exportAwardWordDoc({ docType: 'minutes', individuals, collectives: collectivesWithStats, councilMembers, schoolYear })}
                 style={styles.exportBtn('#0369a1')}
               >
-                <FileText size={16} /> 1. Xuất Biên Bản Họp Hội Đồng TĐKT (.doc)
+                <FileText size={16} /> 3. Biên Bản Họp Hội Đồng TĐKT Nhà Trường (Kiểm tra trần 10%) (.doc)
               </button>
               <button
                 type="button"
                 onClick={() => exportAwardWordDoc({ docType: 'submission', individuals, collectives: collectivesWithStats, councilMembers, schoolYear })}
                 style={styles.exportBtn('#7c3aed')}
               >
-                <FileText size={16} /> 2. Xuất Tờ Trình Đề Nghị Khen Thưởng Sở GD&amp;ĐT (.doc)
+                <FileText size={16} /> 4. Tờ Trình Đề Nghị Khen Thưởng Sở GD&amp;ĐT Đắk Lắk (.doc)
               </button>
               <button
                 type="button"
                 onClick={() => exportAwardWordDoc({ docType: 'decision', individuals, collectives: collectivesWithStats, councilMembers, schoolYear })}
                 style={styles.exportBtn('#b45309')}
               >
-                <FileText size={16} /> 3. Xuất Quyết Định Công Nhận Danh Hiệu Cấp Trường (.doc)
+                <FileText size={16} /> 5. Quyết Định Công Nhận Danh Hiệu Thi Đua Cấp Trường (.doc)
               </button>
+
+              <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                <select
+                  value={selectedExportPersonId}
+                  onChange={e => setSelectedExportPersonId(e.target.value)}
+                  style={{ ...styles.select, flex: 1 }}
+                >
+                  <option value="">-- Chọn cá nhân xuất Báo cáo thành tích --</option>
+                  {individuals.map(i => <option key={i.id} value={i.id}>{i.name} ({i.department})</option>)}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const person = individuals.find(i => String(i.id) === String(selectedExportPersonId)) || individuals[0];
+                    exportAwardWordDoc({ docType: 'achievement_report', individuals, collectives: collectivesWithStats, councilMembers, schoolYear, targetIndividual: person });
+                  }}
+                  style={styles.exportBtn('#be185d')}
+                >
+                  <FileText size={16} /> 6. Báo Cáo Thành Tích (PL I) (.doc)
+                </button>
+              </div>
+
               <button
                 type="button"
                 onClick={() => exportAwardExcel({ individuals, collectives: collectivesWithStats, schoolYear, baseSalary: BASE_SALARY_2026 })}
                 style={styles.exportBtn('#15803d')}
               >
-                <FileSpreadsheet size={16} /> 4. Xuất Bảng Kê Tiền Thưởng Excel (=ROUNDUP * 2.530.000)
+                <FileSpreadsheet size={16} /> 7. Xuất Bảng Kê Tiền Thưởng Excel (=ROUNDUP * 2.530.000)
               </button>
               <button
                 type="button"
                 onClick={() => exportCommercialAwardTemplateExcel(150)}
                 style={styles.exportBtn('#0f766e')}
               >
-                <Sparkles size={16} /> 5. Xuất Bộ Excel Mẫu Đa Năng (5 Sheet Công Thức Động - Dùng Chung Mọi Trường THPT)
+                <Sparkles size={16} /> 8. Xuất Bộ Excel Mẫu Đa Năng (5 Sheet Công Thức Động - Dùng Chung Mọi Trường THPT)
               </button>
             </div>
           </div>
@@ -1034,6 +1204,67 @@ export default function AdminAwardEvaluation() {
                 })}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL GỢI Ý XẾP HẠNG CSTĐCS TRONG TRẦN 10% */}
+      {showCstdRankModal && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 9999, backgroundColor: 'rgba(15, 23, 42, 0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
+          <div style={{ backgroundColor: '#ffffff', borderRadius: '14px', maxWidth: '800px', width: '100%', maxHeight: '85vh', overflowY: 'auto', padding: '20px', boxShadow: '0 20px 50px rgba(0,0,0,0.25)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', borderBottom: '1px solid #e2e8f0', paddingBottom: '10px' }}>
+              <h3 style={{ margin: 0, color: '#92400e', fontSize: '17px' }}>
+                🏆 Gợi Ý Xếp Hạng Chiến Sĩ Thi Đua Cơ Sở (Trần tối đa 10%: {capStats.maxCstdcsAllowed} suất)
+              </h3>
+              <button type="button" onClick={() => setShowCstdRankModal(false)} style={{ border: 'none', background: '#f1f5f9', borderRadius: '6px', padding: '4px 10px', cursor: 'pointer', fontWeight: 'bold' }}>✕</button>
+            </div>
+            <p style={{ fontSize: '12.5px', color: '#475569', marginTop: 0 }}>
+              Hệ thống tự động chấm điểm ưu tiên theo tinh thần Luật 06/2026 &amp; NĐ 368/2026: Trực tiếp giảng dạy (+30), Có sáng kiến/Đề tài KHCN (+25), Hoàn thành xuất sắc NV (+20), Ưu tiên nữ giới (+10).
+            </p>
+            {cstdCandidates.length === 0 ? (
+              <p style={{ color: '#64748b', textAlign: 'center', padding: '20px' }}>Chưa có ứng viên nào đạt HTXSNV hoặc có Sáng kiến được công nhận.</p>
+            ) : (
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px', marginBottom: '16px' }}>
+                <thead>
+                  <tr style={{ backgroundColor: '#f8fafc', borderBottom: '2px solid #cbd5e1', textAlign: 'left' }}>
+                    <th style={{ padding: '7px' }}>Hạng</th>
+                    <th style={{ padding: '7px' }}>Viên chức &amp; Đơn vị</th>
+                    <th style={{ padding: '7px' }}>Tiêu chí ưu tiên</th>
+                    <th style={{ padding: '7px', textAlign: 'center' }}>Điểm</th>
+                    <th style={{ padding: '7px', textAlign: 'center' }}>Trạng thái trần</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {cstdCandidates.map((c, idx) => {
+                    const inCap = idx < capStats.maxCstdcsAllowed;
+                    return (
+                      <tr key={c.id} style={{ borderBottom: '1px solid #f1f5f9', backgroundColor: inCap ? '#fefce8' : 'transparent' }}>
+                        <td style={{ padding: '7px', fontWeight: 'bold' }}>#{idx + 1}</td>
+                        <td style={{ padding: '7px' }}>
+                          <div style={{ fontWeight: 'bold', color: '#0f172a' }}>{c.name} ({c.gender === 'F' ? 'Nữ' : 'Nam'})</div>
+                          <div style={{ fontSize: '11px', color: '#64748b' }}>{c.title} • {c.department}</div>
+                        </td>
+                        <td style={{ padding: '7px', fontSize: '11.5px', color: '#334155' }}>{c.priorityReasons.join(' • ')}</td>
+                        <td style={{ padding: '7px', textAlign: 'center', fontWeight: '900', color: '#b45309' }}>{c.priorityScore}</td>
+                        <td style={{ padding: '7px', textAlign: 'center' }}>
+                          {inCap ? (
+                            <span style={{ fontSize: '11px', fontWeight: 'bold', color: '#15803d', backgroundColor: '#dcfce7', padding: '2px 7px', borderRadius: '6px' }}>Trong Top {capStats.maxCstdcsAllowed}</span>
+                          ) : (
+                            <span style={{ fontSize: '11px', color: '#64748b' }}>Dự bị</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+              <button type="button" onClick={() => setShowCstdRankModal(false)} style={{ padding: '8px 16px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#ffffff', cursor: 'pointer', fontWeight: 'bold' }}>Đóng</button>
+              <button type="button" onClick={applyTopCstdcsSelection} style={{ padding: '8px 16px', borderRadius: '8px', border: 'none', background: '#b45309', color: '#ffffff', cursor: 'pointer', fontWeight: 'bold' }}>
+                Áp dụng Top {capStats.maxCstdcsAllowed} làm CSTĐCS
+              </button>
+            </div>
           </div>
         </div>
       )}

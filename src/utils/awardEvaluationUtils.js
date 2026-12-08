@@ -33,13 +33,27 @@ export const QUALITY_RATINGS = [
   { key: 'KHTNV', label: 'Không hoàn thành nhiệm vụ' }
 ];
 
+export const BASE_TITLE_TIERS = [
+  { key: 'NONE', label: 'Không đề xuất danh hiệu cơ sở', shortLabel: 'Không xét', coef: 0, countsAsLdtt: false, countsAsCstd: false },
+  { key: 'LDTT', label: 'Lao động tiên tiến', shortLabel: 'LĐTT', coef: 0.3, countsAsLdtt: true, countsAsCstd: false },
+  { key: 'CSTDCS', label: 'Chiến sĩ thi đua cơ sở', shortLabel: 'CSTĐCS', coef: 1.0, countsAsLdtt: true, countsAsCstd: true }
+];
+
+export const HIGHER_AWARD_TIERS = [
+  { key: 'NONE', label: 'Không đề xuất cấp trên', shortLabel: 'Không', coef: 0 },
+  { key: 'GK_SO', label: 'Giấy khen Giám đốc Sở GD&ĐT', shortLabel: 'GK Sở GD', coef: 0.3 },
+  { key: 'BK_TINH', label: 'Bằng khen Chủ tịch UBND Tỉnh / Bộ GD&ĐT', shortLabel: 'Bằng khen Tỉnh/Bộ', coef: 1.5 },
+  { key: 'CSTD_TINH', label: 'Chiến sĩ thi đua cấp Tỉnh', shortLabel: 'CSTĐ Tỉnh', coef: 3.0 },
+  { key: 'BK_THU_TUONG', label: 'Bằng khen của Thủ tướng Chính phủ', shortLabel: 'BK Thủ tướng', coef: 3.5 },
+  { key: 'CSTD_TQ', label: 'Chiến sĩ thi đua toàn quốc', shortLabel: 'CSTĐ TQ', coef: 4.5 }
+];
+
 export const INDIVIDUAL_AWARD_TIERS = [
-  { key: 'NONE', label: 'Không đề xuất danh hiệu', shortLabel: 'Không xét', coef: 0, countsAsLdtt: false, countsAsCstd: false },
-  { key: 'LDTT', label: 'Lao động tiên tiến (LĐTT)', shortLabel: 'LĐTT', coef: 0.3, countsAsLdtt: true, countsAsCstd: false },
-  { key: 'CSTDCS', label: 'Chiến sĩ thi đua cơ sở (CSTĐCS)', shortLabel: 'CSTĐCS', coef: 1.0, countsAsLdtt: true, countsAsCstd: true },
+  ...BASE_TITLE_TIERS,
   { key: 'BK_SO', label: 'Giấy khen Giám đốc Sở GD&ĐT', shortLabel: 'GK Sở GD', coef: 0.3, countsAsLdtt: true, countsAsCstd: false },
   { key: 'BK_TINH', label: 'Bằng khen Chủ tịch UBND Tỉnh / Bộ GD&ĐT', shortLabel: 'Bằng khen Tỉnh/Bộ', coef: 1.5, countsAsLdtt: true, countsAsCstd: false },
   { key: 'CSTD_TINH', label: 'Chiến sĩ thi đua cấp Tỉnh', shortLabel: 'CSTĐ Tỉnh', coef: 3.0, countsAsLdtt: true, countsAsCstd: false },
+  { key: 'BK_THU_TUONG', label: 'Bằng khen của Thủ tướng Chính phủ', shortLabel: 'BK Thủ tướng', coef: 3.5, countsAsLdtt: true, countsAsCstd: false },
   { key: 'CSTD_TQ', label: 'Chiến sĩ thi đua toàn quốc', shortLabel: 'CSTĐ TQ', coef: 4.5, countsAsLdtt: true, countsAsCstd: false }
 ];
 
@@ -98,11 +112,11 @@ function normalizeBoolToken(val) {
  */
 export function computeAwardForecast(ind, referenceEndYear = 2027) {
   const history = ind.history_years || {};
-  const currentAward = ind.proposed_award || 'NONE';
+  const { baseTitle, higherAward } = normalizeIndividualAwardFields(ind);
   let currentToken = 'NONE';
-  if (currentAward === 'CSTD_TINH' || currentAward === 'CSTD_TQ') currentToken = 'CSTD_TINH';
-  else if (currentAward === 'CSTDCS') currentToken = 'CSTDCS';
-  else if (currentAward === 'LDTT' || currentAward === 'BK_SO' || currentAward === 'BK_TINH') currentToken = 'LDTT';
+  if (higherAward === 'CSTD_TINH' || higherAward === 'CSTD_TQ') currentToken = 'CSTD_TINH';
+  else if (baseTitle === 'CSTDCS') currentToken = 'CSTDCS';
+  else if (baseTitle === 'LDTT' || higherAward === 'GK_SO' || higherAward === 'BK_TINH' || higherAward === 'BK_THU_TUONG') currentToken = 'LDTT';
   else if (ind.quality_rating === 'HTXSNV' || ind.quality_rating === 'HTTNV') currentToken = 'LDTT';
   else if (ind.quality_rating === 'HTNV') currentToken = 'HTNV';
 
@@ -386,13 +400,95 @@ export function getAwardTierMeta(tierKey, isCollective = false) {
   return list.find(t => t.key === tierKey) || list[0];
 }
 
+export function getBaseTitleMeta(tierKey) {
+  return BASE_TITLE_TIERS.find(t => t.key === tierKey) || BASE_TITLE_TIERS[0];
+}
+
+export function getHigherAwardMeta(tierKey) {
+  return HIGHER_AWARD_TIERS.find(t => t.key === tierKey) || HIGHER_AWARD_TIERS[0];
+}
+
+/**
+ * Chuẩn hóa bản ghi cũ (nếu từng lưu hình thức cấp trên vào proposed_award)
+ */
+export function normalizeIndividualAwardFields(ind) {
+  const rawBase = ind.proposed_award || 'NONE';
+  let baseTitle = rawBase;
+  let higherAward = ind.higher_award || 'NONE';
+
+  if (['BK_SO', 'BK_TINH', 'CSTD_TINH', 'BK_THU_TUONG', 'CSTD_TQ'].includes(rawBase)) {
+    higherAward = rawBase;
+    baseTitle = (ind.quality_rating === 'HTXSNV' || ind.has_initiative) ? 'CSTDCS' : 'LDTT';
+  }
+  return { baseTitle, higherAward };
+}
+
+/**
+ * Nguyên tắc Mục VI HD 3492: Cùng thời điểm đạt nhiều danh hiệu chỉ nhận tiền thưởng của danh hiệu cao nhất
+ */
+export function calcEffectiveIndividualBonus(ind, baseSalary = BASE_SALARY_2026) {
+  const { baseTitle, higherAward } = normalizeIndividualAwardFields(ind);
+  const baseMeta = getBaseTitleMeta(baseTitle);
+  const higherMeta = getHigherAwardMeta(higherAward);
+  const maxCoef = Math.max(baseMeta.coef, higherMeta.coef);
+  const appliedLabel = (higherMeta.coef >= baseMeta.coef && higherMeta.coef > 0)
+    ? higherMeta.label
+    : baseMeta.label;
+  return {
+    baseMeta,
+    higherMeta,
+    effectiveCoef: maxCoef,
+    appliedLabel,
+    bonusAmount: calcRoundedBonus(maxCoef, baseSalary)
+  };
+}
+
+/**
+ * Chấm điểm ưu tiên gợi ý chọn CSTĐCS trong trần 10% theo Luật 06/2026 & NĐ 368/2026
+ */
+export function rankCstdcsCandidates(individuals = []) {
+  return individuals
+    .filter(ind => {
+      if (ind.is_under_discipline_or_probe || ind.is_probation_under_6_months) return false;
+      if (ind.quality_rating !== 'HTXSNV' && ind.quality_rating !== 'HTTNV') return false;
+      return ind.quality_rating === 'HTXSNV' || !!ind.has_initiative;
+    })
+    .map(ind => {
+      let score = 0;
+      const reasons = [];
+      const titleLower = String(ind.title || '').toLowerCase();
+      const isDirectTeaching = ind.is_direct_teaching ?? (titleLower.includes('giáo viên') || titleLower.includes('tổ trưởng') || titleLower.includes('tổ phó'));
+      if (isDirectTeaching) {
+        score += 30;
+        reasons.push('Trực tiếp giảng dạy (+30)');
+      }
+      if (ind.has_initiative) {
+        score += 25;
+        reasons.push('Có sáng kiến/Đề tài KHCN (+25)');
+      }
+      if (ind.quality_rating === 'HTXSNV') {
+        score += 20;
+        reasons.push('HTXSNV (+20)');
+      }
+      if (ind.gender === 'F') {
+        score += 10;
+        reasons.push('Ưu tiên nữ giới theo NĐ 368 (+10)');
+      }
+      if (ind.is_maternity_leave) {
+        reasons.push('Nghỉ thai sản vẫn tính công tác');
+      }
+      return { ...ind, priorityScore: score, priorityReasons: reasons };
+    })
+    .sort((a, b) => b.priorityScore - a.priorityScore);
+}
+
 /**
  * Kiểm tra tính hợp lệ của đề xuất khen thưởng cá nhân theo Luật 06/2026, NĐ 368/2026 và HD 3492/HD-SGDĐT
  */
 export function validateIndividualAward(rec) {
   const warnings = [];
-  const tier = rec.proposed_award || 'NONE';
-  if (tier === 'NONE') return { valid: true, warnings };
+  const { baseTitle, higherAward } = normalizeIndividualAwardFields(rec);
+  if (baseTitle === 'NONE' && higherAward === 'NONE') return { valid: true, warnings };
 
   if (rec.is_under_discipline_or_probe) {
     warnings.push('Đang xem xét kỷ luật / thanh tra / đơn thư chưa làm rõ: Tạm dừng xét khen thưởng.');
@@ -406,7 +502,7 @@ export function validateIndividualAward(rec) {
     warnings.push('Xếp loại chất lượng chưa đạt "Hoàn thành tốt nhiệm vụ" trở lên.');
   }
 
-  if (tier === 'CSTDCS') {
+  if (baseTitle === 'CSTDCS') {
     const hasExcellent = rec.quality_rating === 'HTXSNV';
     const hasInitiative = !!rec.has_initiative;
     if (!hasExcellent && !hasInitiative) {
@@ -414,7 +510,7 @@ export function validateIndividualAward(rec) {
     }
   }
 
-  if (tier === 'CSTD_TQ' && Number(rec.council_vote_percent || 0) < 90) {
+  if (higherAward === 'CSTD_TQ' && Number(rec.council_vote_percent || 0) < 90) {
     warnings.push('Chiến sĩ thi đua toàn quốc yêu cầu tỷ lệ phiếu đồng ý của Hội đồng TĐKT >= 90%.');
   }
 
@@ -432,8 +528,9 @@ export function computeCstdCapStats(individuals = []) {
   let cstdcsCount = 0;
 
   individuals.forEach(ind => {
-    const meta = getAwardTierMeta(ind.proposed_award, false);
-    if (meta.countsAsLdtt) ldttCount += 1;
+    const { baseTitle, higherAward } = normalizeIndividualAwardFields(ind);
+    const meta = getBaseTitleMeta(baseTitle);
+    if (meta.countsAsLdtt || higherAward !== 'NONE') ldttCount += 1;
     if (meta.countsAsCstd) cstdcsCount += 1;
   });
 
@@ -500,20 +597,20 @@ export function validateCollectiveAward(dept, deptStats) {
 export function exportAwardExcel({ individuals = [], collectives = [], schoolYear = '2026 - 2027', baseSalary = BASE_SALARY_2026 }) {
   const wb = XLSX.utils.book_new();
 
-  // Sheet 1: Cá nhân (Dùng công thức Excel động ROUNDUP & COUNTIF)
+  // Sheet 1: Cá nhân (Tách Danh hiệu cơ sở & Khen thưởng cấp trên; dùng MAX + ROUNDUP)
   const indSheetData = [
-    [GOVERNING_BODY, '', '', '', '', '', '', '', '', ''],
-    [SCHOOL_NAME, '', '', '', '', '', '', '', '', ''],
-    [`BẢNG TỔNG HỢP XÉT THI ĐUA, KHEN THƯỞNG CÁ NHÂN NĂM HỌC ${schoolYear}`, '', '', '', '', '', '', '', '', ''],
-    ['(Căn cứ Luật 06/2026/QH16, NĐ 368/2026/NĐ-CP, NĐ 161/2026/NĐ-CP - Lương cơ sở 2.530.000đ)', '', '', '', '', '', '', '', '', ''],
+    [GOVERNING_BODY, '', '', '', '', '', '', '', '', '', '', '', ''],
+    [SCHOOL_NAME, '', '', '', '', '', '', '', '', '', '', '', ''],
+    [`BẢNG TỔNG HỢP XÉT THI ĐUA, KHEN THƯỞNG CÁ NHÂN NĂM HỌC ${schoolYear}`, '', '', '', '', '', '', '', '', '', '', '', ''],
+    ['(Căn cứ Luật 06/2026/QH16, Nghị định 368/2026/NĐ-CP, Nghị định 161/2026/NĐ-CP - Lương cơ sở 2.530.000 đồng/tháng)', '', '', '', '', '', '', '', '', '', '', '', ''],
     [],
-    ['STT', 'Họ và tên', 'Giới tính', 'Chức vụ', 'Tổ / Đơn vị', 'Xếp loại chất lượng', 'Sáng kiến / Đề tài', 'Danh hiệu đề xuất', 'Hệ số', 'Tiền thưởng làm tròn (VNĐ)', 'Phiếu HĐ (%)', 'Ghi chú / Cảnh báo']
+    ['STT', 'Họ và tên', 'Giới tính', 'Chức vụ', 'Tổ / Đơn vị', 'Xếp loại chất lượng', 'Sáng kiến / Đề tài', 'Danh hiệu cơ sở', 'Hệ số cơ sở', 'Đề nghị cấp trên', 'Hệ số cấp trên', 'Tiền thưởng mức cao nhất (VNĐ)', 'Phiếu HĐ (%)', 'Ghi chú / Cảnh báo']
   ];
 
-  const startRow = 7; // 1-based Excel row for first data item
+  const startRow = 7;
   individuals.forEach((ind, idx) => {
     const rowNum = startRow + idx;
-    const tierMeta = getAwardTierMeta(ind.proposed_award, false);
+    const { baseMeta, higherMeta } = calcEffectiveIndividualBonus(ind, baseSalary);
     const val = validateIndividualAward(ind);
     const ratingLabel = QUALITY_RATINGS.find(q => q.key === ind.quality_rating)?.label || ind.quality_rating;
     const notes = [];
@@ -528,9 +625,11 @@ export function exportAwardExcel({ individuals = [], collectives = [], schoolYea
       ind.department || '',
       ratingLabel,
       ind.has_initiative ? (ind.initiative_title || 'Có sáng kiến được công nhận') : 'Không',
-      tierMeta.label,
-      tierMeta.coef,
-      { t: 'n', f: `IF(I${rowNum}>0,ROUNDUP(I${rowNum}*${baseSalary},-4),0)` },
+      baseMeta.label,
+      baseMeta.coef,
+      higherMeta.key !== 'NONE' ? higherMeta.label : '-',
+      higherMeta.coef,
+      { t: 'n', f: `IF(MAX(I${rowNum},K${rowNum})>0,ROUNDUP(MAX(I${rowNum},K${rowNum})*${baseSalary},-4),0)` },
       Number(ind.council_vote_percent || 100),
       notes.join(' | ')
     ]);
@@ -539,28 +638,28 @@ export function exportAwardExcel({ individuals = [], collectives = [], schoolYea
   const endRow = startRow + Math.max(0, individuals.length - 1);
   indSheetData.push([]);
   indSheetData.push([
-    'TỔNG CỘNG TIỀN THƯỞNG CÁ NHÂN:', '', '', '', '', '', '', '', '',
-    individuals.length > 0 ? { t: 'n', f: `SUM(J${startRow}:J${endRow})` } : 0,
+    'TỔNG CỘNG TIỀN THƯỞNG CÁ NHÂN:', '', '', '', '', '', '', '', '', '', '',
+    individuals.length > 0 ? { t: 'n', f: `SUM(L${startRow}:L${endRow})` } : 0,
     '', ''
   ]);
   indSheetData.push([
     'KIỂM TRA TRẦN 10% CSTĐCS:', '', '', '',
-    'Tổng LĐTT:', individuals.length > 0 ? { t: 'n', f: `COUNTIF(H${startRow}:H${endRow},"*Lao động tiên tiến*")+COUNTIF(H${startRow}:H${endRow},"*Chiến sĩ thi đua cơ sở*")+COUNTIF(H${startRow}:H${endRow},"*Bằng khen*")+COUNTIF(H${startRow}:H${endRow},"*Giấy khen*")` } : 0,
-    'Số CSTĐCS:', individuals.length > 0 ? { t: 'n', f: `COUNTIF(H${startRow}:H${endRow},"*Chiến sĩ thi đua cơ sở*")` } : 0,
-    'Tỷ lệ CSTĐCS:', individuals.length > 0 ? { t: 'n', f: `IF(F${endRow + 3}>0,ROUND(H${endRow + 3}/F${endRow + 3}*100,1),0)` } : 0,
-    '%', ''
+    'Tổng LĐTT+:', individuals.length > 0 ? { t: 'n', f: `COUNTIF(H${startRow}:H${endRow},"Lao động tiên tiến")+COUNTIF(H${startRow}:H${endRow},"Chiến sĩ thi đua cơ sở")` } : 0,
+    'Số CSTĐCS:', individuals.length > 0 ? { t: 'n', f: `COUNTIF(H${startRow}:H${endRow},"Chiến sĩ thi đua cơ sở")` } : 0,
+    'Tỷ lệ CSTĐCS (%):', individuals.length > 0 ? { t: 'n', f: `IF(F${endRow + 3}>0,ROUND(H${endRow + 3}/F${endRow + 3}*100,1),0)` } : 0,
+    '', '', '', ''
   ]);
 
   const wsInd = XLSX.utils.aoa_to_sheet(indSheetData);
   wsInd['!cols'] = [
     { wch: 5 }, { wch: 24 }, { wch: 9 }, { wch: 15 }, { wch: 22 },
-    { wch: 26 }, { wch: 26 }, { wch: 28 }, { wch: 8 }, { wch: 22 }, { wch: 12 }, { wch: 32 }
+    { wch: 24 }, { wch: 24 }, { wch: 24 }, { wch: 11 }, { wch: 28 }, { wch: 12 }, { wch: 24 }, { wch: 12 }, { wch: 30 }
   ];
   XLSX.utils.book_append_sheet(wb, wsInd, 'XetThiDuaCaNhan');
 
   // Sheet 2: Tập thể
   const colSheetData = [
-    [`BẢNG TỔNG HỢP XÉT THI ĐUA TẬP THỂ NĂM HỌC ${schoolYear}`, '', '', '', '', '', '', ''],
+    [`BẢNG TỔNG HỢP XÉT THI ĐUA TẬP THỂ NĂM HỌC ${schoolYear}`, '', '', '', '', '', '', '', '', ''],
     ['STT', 'Tên Tổ / Đơn vị', 'Tổng số VC', 'Số đạt LĐTT', 'Tỷ lệ LĐTT (%)', 'Số CSTĐCS', 'Danh hiệu đề xuất', 'Hệ số', 'Tiền thưởng làm tròn (VNĐ)', 'Phiếu HĐ (%)']
   ];
   collectives.forEach((col, idx) => {
@@ -643,49 +742,175 @@ function buildAdminHeaderHtml(docNumberStr, docDateStr) {
 }
 
 /**
- * Xuất văn bản hành chính Word chuẩn Nghị định 30/2020/NĐ-CP (không tô màu nền tiêu đề bảng)
+ * Xuất văn bản hành chính Word chuẩn Nghị định 30/2020/NĐ-CP (không tô màu nền tiêu đề bảng, không viết tắt căn cứ)
+ * Hỗ trợ 6 mẫu: council_decision | dept_minutes | minutes | submission | decision | achievement_report
  */
-export function exportAwardWordDoc({ docType, individuals = [], collectives = [], councilMembers = DEFAULT_COUNCIL_MEMBERS, schoolYear = '2026 - 2027', docNumber = '.../...' }) {
+export function exportAwardWordDoc({
+  docType,
+  individuals = [],
+  collectives = [],
+  councilMembers = DEFAULT_COUNCIL_MEMBERS,
+  schoolYear = '2026 - 2027',
+  docNumber = '.../...',
+  targetDept = '',
+  targetIndividual = null
+}) {
   const now = new Date();
   const docDateStr = `ngày ${String(now.getDate()).padStart(2, '0')} tháng ${String(now.getMonth() + 1).padStart(2, '0')} năm ${now.getFullYear()}`;
   const capStats = computeCstdCapStats(individuals);
-  const awardedInds = individuals.filter(i => i.proposed_award && i.proposed_award !== 'NONE');
+  const awardedInds = individuals.filter(i => {
+    const { baseTitle, higherAward } = normalizeIndividualAwardFields(i);
+    return baseTitle !== 'NONE' || higherAward !== 'NONE';
+  });
   const awardedCols = collectives.filter(c => c.proposed_award && c.proposed_award !== 'NONE');
 
-  const tableRowsHtml = awardedInds.map((ind, idx) => {
-    const meta = getAwardTierMeta(ind.proposed_award, false);
-    const bonus = calcRoundedBonus(meta.coef);
+  const buildRowsHtml = (list) => list.map((ind, idx) => {
+    const { baseMeta, higherMeta, bonusAmount } = calcEffectiveIndividualBonus(ind);
+    const titleParts = [];
+    if (baseMeta.key !== 'NONE') titleParts.push(baseMeta.label);
+    if (higherMeta.key !== 'NONE') titleParts.push(`Đề nghị: ${higherMeta.label}`);
     return `
       <tr>
         <td style="text-align:center;">${idx + 1}</td>
         <td>${ind.name}</td>
         <td>${ind.title || 'Viên chức'}</td>
         <td>${ind.department || ''}</td>
-        <td>${meta.label}</td>
-        <td style="text-align:right;">${bonus > 0 ? bonus.toLocaleString('vi-VN') : '-'}</td>
+        <td>${titleParts.join('; ')}</td>
+        <td style="text-align:right;">${bonusAmount > 0 ? bonusAmount.toLocaleString('vi-VN') : '-'}</td>
       </tr>
     `;
   }).join('');
 
+  const tableRowsHtml = buildRowsHtml(awardedInds);
+
+  // 1. QUYẾT ĐỊNH KIỆN TOÀN HỘI ĐỒNG TĐKT
+  if (docType === 'council_decision') {
+    const councilRows = councilMembers.map((m, idx) => `
+      <tr>
+        <td style="text-align:center;">${idx + 1}</td>
+        <td>${m.name}</td>
+        <td>${m.title}</td>
+        <td>${m.department || ''}</td>
+        <td>${m.role}</td>
+      </tr>
+    `).join('');
+    const html = `
+      ${buildAdminHeaderHtml(docNumber || '01/QĐ-CBQ', docDateStr)}
+      <div class="doc-title">QUYẾT ĐỊNH</div>
+      <div class="doc-subtitle">Về việc kiện toàn Hội đồng Thi đua – Khen thưởng năm học ${schoolYear}</div>
+      <div style="text-align:center; font-weight:bold; margin-bottom:10pt;">HIỆU TRƯỞNG ${SCHOOL_NAME}</div>
+      <p><i>Căn cứ chức năng, nhiệm vụ và quyền hạn của Hiệu trưởng trường trung học phổ thông;</i></p>
+      ${LEGAL_BASIS_LIST.map(l => `<p><i>Căn cứ ${l}</i></p>`).join('')}
+      <p><i>Xét đề nghị của Bộ phận Văn phòng và Tổ chuyên môn thuộc ${SCHOOL_NAME},</i></p>
+      <div style="text-align:center; font-weight:bold; margin:8pt 0;">QUYẾT ĐỊNH:</div>
+      <p><b>Điều 1.</b> Kiện toàn Hội đồng Thi đua – Khen thưởng ${SCHOOL_NAME} năm học ${schoolYear} gồm các ông, bà có tên sau (không bao gồm đại diện tổ chức Công đoàn cơ sở theo quy định mới):</p>
+      <table class="data-table">
+        <thead>
+          <tr><th>STT</th><th>Họ và tên</th><th>Chức vụ</th><th>Đơn vị</th><th>Nhiệm vụ trong Hội đồng</th></tr>
+        </thead>
+        <tbody>${councilRows}</tbody>
+      </table>
+      <p><b>Điều 2.</b> Hội đồng Thi đua – Khen thưởng có trách nhiệm tham mưu giúp Hiệu trưởng tổ chức phát động phong trào thi đua, kiểm soát tỷ lệ danh hiệu Chiến sĩ thi đua cơ sở không quá 10% tổng số cá nhân đạt danh hiệu Lao động tiên tiến và thẩm định hồ sơ khen thưởng theo đúng quy định hiện hành.</p>
+      <p><b>Điều 3.</b> Bộ phận Văn phòng, các Tổ chuyên môn và các ông, bà có tên tại Điều 1 chịu trách nhiệm thi hành Quyết định này./.</p>
+      <table class="sign-table">
+        <tr>
+          <td style="text-align:left; font-size:11pt;"><b><i>Nơi nhận:</i></b><br/>- Sở Giáo dục và Đào tạo Đắk Lắk (để b/c);<br/>- Như Điều 3;<br/>- Lưu: Văn thư, Hội đồng Thi đua – Khen thưởng.</td>
+          <td><b>HIỆU TRƯỞNG</b><br/><br/><br/><br/><b>${PRINCIPAL_NAME}</b></td>
+        </tr>
+      </table>
+    `;
+    triggerWordDocDownload(html, `1-Quyet_Dinh_Kien_Toan_Hoi_Dong_TDKT_${schoolYear.replace(/\s+/g, '')}.doc`);
+    return;
+  }
+
+  // 2. BIÊN BẢN HỌP BÌNH XÉT CẤP TỔ CHUYÊN MÔN / VĂN PHÒNG
+  if (docType === 'dept_minutes') {
+    const deptName = targetDept || 'Tổ Chuyên Môn';
+    const deptInds = individuals.filter(i => !targetDept || i.department === targetDept);
+    const deptAwarded = deptInds.filter(i => {
+      const { baseTitle, higherAward } = normalizeIndividualAwardFields(i);
+      return baseTitle !== 'NONE' || higherAward !== 'NONE';
+    });
+    const html = `
+      ${buildAdminHeaderHtml(docNumber || '01/BB-TCM', docDateStr)}
+      <div class="doc-title">BIÊN BẢN HỌP BÌNH XÉT THI ĐUA – KHEN THƯỞNG CẤP TỔ</div>
+      <div class="doc-subtitle">${deptName.toUpperCase()} – NĂM HỌC ${schoolYear}</div>
+      <p>Hôm nay, ${docDateStr}, tập thể viên chức, người lao động thuộc <b>${deptName}</b> tiến hành họp bình xét các danh hiệu thi đua và hình thức khen thưởng năm học ${schoolYear}.</p>
+      <p><b>I. Thành phần tham dự:</b> Tổng số viên chức, người lao động của tổ: <b>${deptInds.length}</b> người.</p>
+      <p><b>II. Căn cứ pháp lý áp dụng:</b></p>
+      ${LEGAL_BASIS_LIST.map(l => `<p>- ${l}</p>`).join('')}
+      <p><b>III. Kết quả bình xét tại Tổ:</b></p>
+      <table class="data-table">
+        <thead>
+          <tr><th>STT</th><th>Họ và tên</th><th>Chức vụ</th><th>Tổ / Đơn vị</th><th>Danh hiệu đề xuất</th><th>Tiền thưởng dự kiến (đồng)</th></tr>
+        </thead>
+        <tbody>${buildRowsHtml(deptAwarded) || '<tr><td colspan="6" style="text-align:center;">Chưa có đề xuất</td></tr>'}</tbody>
+      </table>
+      <p>Biên bản được thông qua trước toàn thể thành viên của ${deptName} và nhất trí trình Hội đồng Thi đua – Khen thưởng nhà trường xem xét, quyết định./.</p>
+      <table class="sign-table">
+        <tr>
+          <td><b>THƯ KÝ CUỘC HỌP</b><br/><br/><br/><br/><i>(Ký, ghi rõ họ tên)</i></td>
+          <td><b>TỔ TRƯỞNG</b><br/><br/><br/><br/><i>(Ký, ghi rõ họ tên)</i></td>
+        </tr>
+      </table>
+    `;
+    triggerWordDocDownload(html, `2-Bien_Ban_Binh_Xet_To_${deptName.replace(/\s+/g, '_')}.doc`);
+    return;
+  }
+
+  // 3. BÁO CÁO THÀNH TÍCH CÁ NHÂN (MẪU PHỤ LỤC I NGHỊ ĐỊNH 368/2026/NĐ-CP)
+  if (docType === 'achievement_report') {
+    const person = targetIndividual || awardedInds[0] || individuals[0] || { name: '...................', title: 'Giáo viên', department: '...................' };
+    const { baseMeta, higherMeta } = calcEffectiveIndividualBonus(person);
+    const targetTitle = higherMeta.key !== 'NONE' ? higherMeta.label : baseMeta.label;
+    const html = `
+      <div style="text-align:center; font-weight:bold; font-size:12pt;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
+      <div style="text-align:center; font-weight:bold; font-size:13pt; margin-bottom:10pt;"><u>Độc lập - Tự do - Hạnh phúc</u></div>
+      <div style="text-align:right; font-style:italic; font-size:12pt; margin-bottom:10pt;">${SCHOOL_LOCATION}, ${docDateStr}</div>
+      <div class="doc-title">BÁO CÁO THÀNH TÍCH</div>
+      <div class="doc-subtitle">Đề nghị xét tặng danh hiệu "${targetTitle}" năm học ${schoolYear}</div>
+      <div style="text-align:center; font-style:italic; font-size:11pt; margin-bottom:10pt;">(Ban hành kèm theo Phụ lục I Nghị định số 368/2026/NĐ-CP ngày 25 tháng 9 năm 2026 của Chính phủ)</div>
+      <p><b>I. SƠ LƯỢC LÝ LỊCH</b></p>
+      <p>- Họ và tên: <b>${person.name}</b>; Giới tính: ${person.gender === 'F' ? 'Nữ' : 'Nam'}.</p>
+      <p>- Chức vụ, đơn vị công tác: ${person.title || 'Giáo viên'}, ${person.department || ''}, ${SCHOOL_NAME}.</p>
+      <p>- Năm bắt đầu công tác trong ngành giáo dục: ${person.start_edu_year || '.........'}.</p>
+      <p><b>II. THÀNH TÍCH ĐẠT ĐƯỢC</b></p>
+      <p>1. Quyền hạn, nhiệm vụ được giao: Thực hiện công tác giảng dạy, giáo dục học sinh và các nhiệm vụ chuyên môn theo phân công của Lãnh đạo nhà trường.</p>
+      <p>2. Thành tích đạt được trong năm học ${schoolYear}:</p>
+      <p>- Kết quả xếp loại chất lượng viên chức: <b>${QUALITY_RATINGS.find(q => q.key === person.quality_rating)?.label || ''}</b>.</p>
+      <p>- Sáng kiến, đề tài khoa học công nghệ và đổi mới sáng tạo: ${person.has_initiative ? (person.initiative_title || 'Đã được cấp có thẩm quyền công nhận bằng văn bản') : '................................................'}.</p>
+      <p><b>III. CÁC HÌNH THỨC ĐÃ ĐƯỢC KHEN THƯỞNG</b></p>
+      <p>- Lịch sử danh hiệu các năm học: ${HISTORY_SCHOOL_YEARS.map(y => `${y}: ${HISTORY_YEAR_OPTIONS.find(o => o.key === (person.history_years?.[y] || 'NONE'))?.short || '-'}`).join('; ')}.</p>
+      <table class="sign-table">
+        <tr>
+          <td><b>XÁC NHẬN CỦA LÃNH ĐẠO ĐƠN VỊ</b><br/><b>HIỆU TRƯỞNG</b><br/><br/><br/><b>${PRINCIPAL_NAME}</b></td>
+          <td><b>NGƯỜI BÁO CÁO THÀNH TÍCH</b><br/><br/><br/><br/><b>${person.name}</b></td>
+        </tr>
+      </table>
+    `;
+    triggerWordDocDownload(html, `6-Bao_Cao_Thanh_Tich_${String(person.name || 'CaNhan').replace(/\s+/g, '_')}.doc`);
+    return;
+  }
+
+  // 4. BIÊN BẢN HỌP HỘI ĐỒNG TĐKT NHÀ TRƯỜNG
   if (docType === 'minutes') {
     const html = `
-      ${buildAdminHeaderHtml(docNumber || '01/BB-HĐTĐKT', docDateStr)}
+      ${buildAdminHeaderHtml(docNumber || '02/BB-HĐTĐKT', docDateStr)}
       <div class="doc-title">BIÊN BẢN HỌP HỘI ĐỒNG THI ĐUA – KHEN THƯỞNG</div>
-      <div class="doc-subtitle">V/v bình xét danh hiệu thi đua và khen thưởng năm học ${schoolYear}</div>
+      <div class="doc-subtitle">Về việc bình xét danh hiệu thi đua và khen thưởng năm học ${schoolYear}</div>
       <p>Hôm nay, ${docDateStr}, tại phòng họp ${SCHOOL_NAME}, Hội đồng Thi đua – Khen thưởng nhà trường tiến hành họp bình xét danh hiệu thi đua năm học ${schoolYear}.</p>
       <p><b>I. Thành phần tham dự:</b></p>
       ${councilMembers.map((m, i) => `<p>${i + 1}. Bà/Ông <b>${m.name}</b> – ${m.title} – ${m.role}.</p>`).join('')}
-      <p><i>(Lưu ý: Thành phần Hội đồng TĐKT thực hiện theo Quyết định kiện toàn hiện hành, không có tổ chức Công đoàn cơ sở).</i></p>
       <p><b>II. Căn cứ pháp lý áp dụng:</b></p>
       ${LEGAL_BASIS_LIST.map(l => `<p>- ${l}</p>`).join('')}
-      <p><b>III. Kết quả kiểm tra tỷ lệ &amp; bình xét:</b></p>
+      <p><b>III. Kết quả kiểm tra tỷ lệ và bình xét:</b></p>
       <p>- Tổng số viên chức, người lao động được xét: <b>${capStats.totalStaff}</b> người.</p>
       <p>- Tổng số đạt danh hiệu Lao động tiên tiến trở lên: <b>${capStats.ldttCount}</b> người.</p>
       <p>- Số lượng đề nghị Chiến sĩ thi đua cơ sở: <b>${capStats.cstdcsCount}</b> người (chiếm <b>${capStats.cstdcsRatioPercent}%</b>; trần tối đa 10% là <b>${capStats.maxCstdcsAllowed}</b> người – <b>${capStats.isOverCap ? 'CẢNH BÁO VƯỢT TRẦN' : 'ĐẢM BẢO QUY ĐỊNH'}</b>).</p>
       <p>- Số tập thể được đề nghị khen thưởng: <b>${awardedCols.length}</b> tập thể.</p>
       <table class="data-table">
         <thead>
-          <tr><th>STT</th><th>Họ và tên</th><th>Chức vụ</th><th>Tổ / Đơn vị</th><th>Danh hiệu đề xuất</th><th>Tiền thưởng (đ)</th></tr>
+          <tr><th>STT</th><th>Họ và tên</th><th>Chức vụ</th><th>Tổ / Đơn vị</th><th>Danh hiệu đề xuất</th><th>Tiền thưởng mức cao nhất (đồng)</th></tr>
         </thead>
         <tbody>${tableRowsHtml || '<tr><td colspan="6" style="text-align:center;">Chưa có dữ liệu đề xuất</td></tr>'}</tbody>
       </table>
@@ -696,41 +921,42 @@ export function exportAwardWordDoc({ docType, individuals = [], collectives = []
         </tr>
       </table>
     `;
-    triggerWordDocDownload(html, `1-Bien_Ban_Hop_Hoi_Dong_TDKT_${schoolYear.replace(/\s+/g, '')}.doc`);
+    triggerWordDocDownload(html, `3-Bien_Ban_Hop_Hoi_Dong_TDKT_${schoolYear.replace(/\s+/g, '')}.doc`);
     return;
   }
 
+  // 5. TỜ TRÌNH ĐỀ NGHỊ KHEN THƯỞNG SỞ GD&ĐT
   if (docType === 'submission') {
     const html = `
-      ${buildAdminHeaderHtml(docNumber || '02/TTr-CBQ', docDateStr)}
+      ${buildAdminHeaderHtml(docNumber || '03/TTr-CBQ', docDateStr)}
       <div class="doc-title">TỜ TRÌNH</div>
       <div class="doc-subtitle">Về việc đề nghị công nhận danh hiệu thi đua và khen thưởng năm học ${schoolYear}</div>
       <p style="text-align:center;">Kính gửi: Giám đốc Sở Giáo dục và Đào tạo Đắk Lắk.</p>
       <p>Căn cứ ${LEGAL_BASIS_LIST.join(' ')}</p>
       <p>Căn cứ Biên bản họp Hội đồng Thi đua – Khen thưởng ${SCHOOL_NAME} ${docDateStr}, Lãnh đạo nhà trường kính trình Giám đốc Sở Giáo dục và Đào tạo Đắk Lắk xem xét, công nhận danh hiệu thi đua và khen thưởng cho các tập thể, cá nhân viên chức, người lao động thuộc ${SCHOOL_NAME} năm học ${schoolYear} như sau:</p>
-      <p>1. Cá nhân đề nghị khen thưởng: <b>${awardedInds.length}</b> viên chức, người lao động (trong đó CSTĐCS: <b>${capStats.cstdcsCount}</b> người, chiếm ${capStats.cstdcsRatioPercent}% tổng số LĐTT).</p>
+      <p>1. Cá nhân đề nghị khen thưởng: <b>${awardedInds.length}</b> viên chức, người lao động (trong đó Chiến sĩ thi đua cơ sở: <b>${capStats.cstdcsCount}</b> người, chiếm ${capStats.cstdcsRatioPercent}% tổng số Lao động tiên tiến).</p>
       <p>2. Tập thể đề nghị khen thưởng: <b>${awardedCols.length}</b> tập thể.</p>
       <table class="data-table">
         <thead>
-          <tr><th>STT</th><th>Họ và tên</th><th>Chức vụ</th><th>Tổ / Đơn vị</th><th>Danh hiệu đề nghị</th><th>Tiền thưởng (đ)</th></tr>
+          <tr><th>STT</th><th>Họ và tên</th><th>Chức vụ</th><th>Tổ / Đơn vị</th><th>Danh hiệu đề nghị</th><th>Tiền thưởng mức cao nhất (đồng)</th></tr>
         </thead>
         <tbody>${tableRowsHtml || '<tr><td colspan="6" style="text-align:center;">Chưa có dữ liệu</td></tr>'}</tbody>
       </table>
       <p>Lãnh đạo ${SCHOOL_NAME} kính trình Sở Giáo dục và Đào tạo Đắk Lắk xem xét, quyết định./.</p>
       <table class="sign-table">
         <tr>
-          <td style="text-align:left; font-size:11pt;"><b><i>Nơi nhận:</i></b><br/>- Như trên;<br/>- Lưu: VT, HĐTĐKT.</td>
+          <td style="text-align:left; font-size:11pt;"><b><i>Nơi nhận:</i></b><br/>- Như trên;<br/>- Lưu: Văn thư, Hội đồng Thi đua – Khen thưởng.</td>
           <td><b>HIỆU TRƯỞNG</b><br/><br/><br/><br/><b>${PRINCIPAL_NAME}</b></td>
         </tr>
       </table>
     `;
-    triggerWordDocDownload(html, `2-To_Trinh_De_Nghi_Khen_Thuong_${schoolYear.replace(/\s+/g, '')}.doc`);
+    triggerWordDocDownload(html, `4-To_Trinh_De_Nghi_Khen_Thuong_${schoolYear.replace(/\s+/g, '')}.doc`);
     return;
   }
 
-  // Decision
+  // 6. QUYẾT ĐỊNH CÔNG NHẬN DANH HIỆU CẤP TRƯỜNG
   const html = `
-    ${buildAdminHeaderHtml(docNumber || '03/QĐ-CBQ', docDateStr)}
+    ${buildAdminHeaderHtml(docNumber || '04/QĐ-CBQ', docDateStr)}
     <div class="doc-title">QUYẾT ĐỊNH</div>
     <div class="doc-subtitle">Về việc công nhận danh hiệu thi đua đối với viên chức, người lao động năm học ${schoolYear}</div>
     <div style="text-align:center; font-weight:bold; margin-bottom:10pt;">HIỆU TRƯỞNG ${SCHOOL_NAME}</div>
@@ -739,22 +965,22 @@ export function exportAwardWordDoc({ docType, individuals = [], collectives = []
     <p><i>Xét đề nghị của Hội đồng Thi đua – Khen thưởng ${SCHOOL_NAME},</i></p>
     <div style="text-align:center; font-weight:bold; margin:8pt 0;">QUYẾT ĐỊNH:</div>
     <p><b>Điều 1.</b> Công nhận danh hiệu thi đua năm học ${schoolYear} cho <b>${awardedInds.length}</b> viên chức, người lao động của ${SCHOOL_NAME} (có danh sách kèm theo).</p>
-    <p><b>Điều 2.</b> Mức tiền thưởng được tính trên mức lương cơ sở 2.530.000 đồng/tháng theo Nghị định số 161/2026/NĐ-CP và làm tròn lên hàng chục nghìn đồng theo Nghị định số 368/2026/NĐ-CP, trích từ Quỹ Thi đua, khen thưởng của nhà trường.</p>
+    <p><b>Điều 2.</b> Mức tiền thưởng được tính trên mức lương cơ sở 2.530.000 đồng/tháng theo Nghị định số 161/2026/NĐ-CP và làm tròn lên hàng chục nghìn đồng theo Nghị định số 368/2026/NĐ-CP; trường hợp cùng thời điểm đạt nhiều danh hiệu chỉ nhận tiền thưởng của danh hiệu cao nhất theo Hướng dẫn số 3492/HD-SGDĐT, trích từ Quỹ Thi đua, khen thưởng của nhà trường.</p>
     <p><b>Điều 3.</b> Các Tổ chuyên môn, Tổ Văn phòng, bộ phận Tài vụ và các viên chức, người lao động có tên tại Điều 1 căn cứ Quyết định thi hành./.</p>
     <table class="data-table">
       <thead>
-        <tr><th>STT</th><th>Họ và tên</th><th>Chức vụ</th><th>Tổ / Đơn vị</th><th>Danh hiệu được công nhận</th><th>Tiền thưởng (đ)</th></tr>
+        <tr><th>STT</th><th>Họ và tên</th><th>Chức vụ</th><th>Tổ / Đơn vị</th><th>Danh hiệu được công nhận</th><th>Tiền thưởng (đồng)</th></tr>
       </thead>
       <tbody>${tableRowsHtml || '<tr><td colspan="6" style="text-align:center;">Chưa có dữ liệu</td></tr>'}</tbody>
     </table>
     <table class="sign-table">
       <tr>
-        <td style="text-align:left; font-size:11pt;"><b><i>Nơi nhận:</i></b><br/>- Như Điều 3;<br/>- Lưu: VT, HĐTĐKT.</td>
+        <td style="text-align:left; font-size:11pt;"><b><i>Nơi nhận:</i></b><br/>- Như Điều 3;<br/>- Lưu: Văn thư, Hội đồng Thi đua – Khen thưởng.</td>
         <td><b>HIỆU TRƯỞNG</b><br/><br/><br/><br/><b>${PRINCIPAL_NAME}</b></td>
       </tr>
     </table>
   `;
-  triggerWordDocDownload(html, `3-Quyet_Dinh_Cong_Nhan_Danh_Hieu_TDKT_${schoolYear.replace(/\s+/g, '')}.doc`);
+  triggerWordDocDownload(html, `5-Quyet_Dinh_Cong_Nhan_Danh_Hieu_TDKT_${schoolYear.replace(/\s+/g, '')}.doc`);
 }
 
 /**
