@@ -146,7 +146,9 @@ export function computeAwardForecast(ind, referenceEndYear = 2027) {
 
   const totalCstdcs = timelineTokens.filter(isCstdcsOrHigher).length;
   const startEduYear = Number(ind.start_edu_year) || 0;
-  const yearsInEdu = startEduYear > 1960 && startEduYear <= referenceEndYear ? (referenceEndYear - startEduYear) : 0;
+  const dbkkYears = Number(ind.dbkk_years) || 0;
+  const baseYearsInEdu = startEduYear > 1960 && startEduYear <= referenceEndYear ? (referenceEndYear - startEduYear) : 0;
+  const yearsInEdu = baseYearsInEdu > 0 ? baseYearsInEdu + dbkkYears : 0;
 
   const eligibleNow = [];
   const nextRoadmap = [];
@@ -517,6 +519,23 @@ export function validateIndividualAward(rec) {
   return {
     valid: warnings.length === 0,
     warnings
+  };
+}
+
+/**
+ * Thống kê & kiểm soát trần 20% xếp loại Hoàn thành xuất sắc nhiệm vụ (HTXSNV)
+ */
+export function computeExcellentCapStats(individuals = []) {
+  const totalStaff = individuals.length;
+  const excellentCount = individuals.filter(i => i.quality_rating === 'HTXSNV').length;
+  const maxExcellentAllowed = Math.floor(totalStaff * 0.2);
+  const excellentRatioPercent = totalStaff > 0 ? Number(((excellentCount / totalStaff) * 100).toFixed(1)) : 0;
+  return {
+    totalStaff,
+    excellentCount,
+    maxExcellentAllowed,
+    excellentRatioPercent,
+    isOverExcellentCap: excellentCount > maxExcellentAllowed
   };
 }
 

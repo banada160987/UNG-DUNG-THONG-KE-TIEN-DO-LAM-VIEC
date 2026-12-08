@@ -25,6 +25,7 @@ import {
   rankCstdcsCandidates,
   validateIndividualAward,
   computeCstdCapStats,
+  computeExcellentCapStats,
   validateCollectiveAward,
   computeAwardForecast,
   exportAwardExcel,
@@ -137,6 +138,7 @@ export default function AdminAwardEvaluation() {
           higher_award: norm.higherAward,
           council_vote_percent: prev.council_vote_percent ?? 100,
           start_edu_year: prev.start_edu_year || '',
+          dbkk_years: prev.dbkk_years || 0,
           history_years: prev.history_years || {},
           has_bk_tinh_bo: prev.has_bk_tinh_bo ?? false,
           has_bk_thu_tuong: prev.has_bk_thu_tuong ?? false,
@@ -158,6 +160,7 @@ export default function AdminAwardEvaluation() {
           proposed_award: prev.proposed_award || 'NONE',
           council_vote_percent: prev.council_vote_percent ?? 100,
           start_edu_year: prev.start_edu_year || '',
+          dbkk_years: prev.dbkk_years || 0,
           history_years: prev.history_years || {},
           has_bk_tinh_bo: prev.has_bk_tinh_bo ?? false,
           has_bk_thu_tuong: prev.has_bk_thu_tuong ?? false,
@@ -241,6 +244,7 @@ export default function AdminAwardEvaluation() {
   };
 
   const capStats = useMemo(() => computeCstdCapStats(individuals), [individuals]);
+  const excellentCapStats = useMemo(() => computeExcellentCapStats(individuals), [individuals]);
 
   const deptComputedStatsMap = useMemo(() => {
     const map = new Map();
