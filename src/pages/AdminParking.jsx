@@ -1098,7 +1098,7 @@ export default function AdminParking() {
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
           }
-          @page { size: A4 portrait; margin: 8mm; }
+          @page { size: A4 portrait; margin: 6mm; }
           html, body, #root, div, main, section {
             overflow: visible !important;
             height: auto !important;
@@ -1125,18 +1125,18 @@ export default function AdminParking() {
           }
           .print-ticket-grid {
             display: grid !important;
-            grid-template-columns: repeat(2, 1fr) !important;
-            gap: 10px !important;
+            grid-template-columns: repeat(4, 1fr) !important;
+            gap: 5px !important;
           }
           .print-sticker-grid {
             display: grid !important;
             grid-template-columns: repeat(3, 1fr) !important;
-            gap: 8px !important;
+            gap: 6px !important;
           }
           .print-ticket-card-item {
             page-break-inside: avoid !important;
             break-inside: avoid !important;
-            margin-bottom: 8px !important;
+            margin-bottom: 0 !important;
             box-sizing: border-box !important;
           }
         }
@@ -1145,15 +1145,14 @@ export default function AdminParking() {
       {/* PRINT MODAL CARD / STICKER (Hidden during regular display, visible on print) */}
       {selectedTicketsToPrint && selectedTicketsToPrint.length > 0 && (
         <div style={{ display: 'none' }} className="printable-card">
-          <div style={{ textAlign: 'center', marginBottom: '10px', borderBottom: `2px solid ${printMode === 'sticker' ? '#0f766e' : '#be123c'}`, paddingBottom: '6px' }}>
-            <div style={{ fontSize: '13px', fontWeight: 'bold', letterSpacing: '0.5px' }}>TRƯỜNG THPT CAO BÁ QUÁT</div>
-            <div style={{ fontSize: '15px', fontWeight: 'bold', color: printMode === 'sticker' ? '#0f766e' : '#be123c', textTransform: 'uppercase' }}>
-              {printMode === 'sticker' ? 'NHÃN TEM DÁN XE ĐỐI CHIẾU AN NINH CỔNG TRƯỜNG' : 'DANH SÁCH THẺ GỬI XE MÁY HỌC SINH IN HÀNG LOẠT'}
+          <div style={{ textAlign: 'center', marginBottom: '6px', borderBottom: `1.5px solid ${printMode === 'sticker' ? '#0f766e' : '#be123c'}`, paddingBottom: '4px' }}>
+            <div style={{ fontSize: '11px', fontWeight: 'bold', color: printMode === 'sticker' ? '#0f766e' : '#be123c', textTransform: 'uppercase' }}>
+              TRƯỜNG THPT CAO BÁ QUÁT — {printMode === 'sticker' ? 'NHÃN TEM DÁN XE HỌC SINH' : 'THẺ GỬI XE HỌC SINH'}
             </div>
-            <div style={{ fontSize: '11.5px', color: '#334155', marginTop: '2px' }}>
-              {selectedClassFilter !== 'ALL' && <span style={{ marginRight: '10px' }}>LỚP: <b style={{ color: '#be123c' }}>{selectedClassFilter}</b></span>}
-              {selectedVehicleType !== 'ALL' && <span style={{ marginRight: '10px' }}>LOẠI XE: <b style={{ color: '#0284c7' }}>{selectedVehicleType}</b></span>}
-              <span>TỔNG SỐ: <b style={{ color: '#166534' }}>{selectedTicketsToPrint.length} {printMode === 'sticker' ? 'NHÃN DÁN' : 'THẺ'}</b></span>
+            <div style={{ fontSize: '10px', color: '#334155', marginTop: '1px' }}>
+              {selectedClassFilter !== 'ALL' && <span style={{ marginRight: '8px' }}>Lớp: <b style={{ color: '#be123c' }}>{selectedClassFilter}</b></span>}
+              {selectedVehicleType !== 'ALL' && <span style={{ marginRight: '8px' }}>Loại: <b style={{ color: '#0284c7' }}>{selectedVehicleType}</b></span>}
+              <span>Tổng: <b style={{ color: '#166534' }}>{selectedTicketsToPrint.length} {printMode === 'sticker' ? 'nhãn' : 'vé'}</b></span>
             </div>
           </div>
 
@@ -1234,86 +1233,130 @@ export default function AdminParking() {
               ))}
             </div>
           ) : (
-            <div className="print-ticket-grid" style={{ display: 'flex', flexWrap: 'wrap', gap: '14px', padding: '4px' }}>
-            {selectedTicketsToPrint.map((ticket, idx) => (
+            <div className="print-ticket-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '5px', padding: '2px' }}>
+            {selectedTicketsToPrint.map((ticket, idx) => {
+              const hasRealPlate = Boolean(
+                ticket.license_plate &&
+                !String(ticket.license_plate).startsWith('TEM-') &&
+                !(ticket.ticket_code && String(ticket.license_plate).includes(ticket.ticket_code))
+              );
+              const cleanColor = (ticket.vehicle_color || '').replace(/^màu\s+/i, '').trim();
+              const fmtShort = (d) => {
+                if (!d) return '';
+                const parts = String(d).split('-');
+                return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0].slice(-2)}` : d;
+              };
+              return (
               <div key={idx} className="print-ticket-card-item" style={{
                 width: '100%',
-                maxWidth: '345px',
-                border: '2px solid #be123c',
-                borderRadius: '12px',
+                border: '1.5px solid #be123c',
+                borderRadius: '6px',
                 backgroundColor: '#ffffff',
                 boxSizing: 'border-box',
                 overflow: 'hidden',
                 breakInside: 'avoid'
               }}>
-                {/* HEADER BANNER */}
+                {/* HEADER COMPACT */}
                 <div style={{
                   backgroundColor: '#be123c',
                   color: '#ffffff',
-                  padding: '8px 10px',
-                  textAlign: 'center',
-                  borderBottom: '2px solid #f59e0b',
+                  padding: '3px 6px',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  borderBottom: '1.5px solid #f59e0b',
                   WebkitPrintColorAdjust: 'exact',
                   printColorAdjust: 'exact'
                 }}>
-                  <div style={{ fontSize: '10.5px', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.8px', color: '#ffffff' }}>
-                    TRƯỜNG THPT CAO BÁ QUÁT
+                  <div style={{ fontSize: '7.5px', fontWeight: '900', letterSpacing: '0.2px', color: '#ffffff', whiteSpace: 'nowrap' }}>
+                    THẺ XE • CBQ
                   </div>
-                  <div style={{ fontSize: '15px', fontWeight: '900', letterSpacing: '0.5px', color: '#ffffff', marginTop: '1px' }}>
-                    THẺ GỬI XE MÁY HỌC SINH
+                  <div style={{
+                    backgroundColor: '#fef08a',
+                    color: '#0f172a',
+                    fontSize: '8.5px',
+                    fontWeight: '900',
+                    padding: '0 4px',
+                    borderRadius: '3px',
+                    lineHeight: '1.3'
+                  }}>
+                    {ticket.student_class}
                   </div>
                 </div>
 
-                {/* CARD BODY */}
-                <div style={{ padding: '10px 12px' }}>
-                  {/* TICKET CODE BADGE */}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                    <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 'bold' }}>MÃ VÉ:</span>
-                    <span style={{ fontSize: '11.5px', fontWeight: 'bold', color: '#0284c7', backgroundColor: '#e0f2fe', padding: '2px 8px', borderRadius: '10px', border: '1px solid #bae6fd' }}>
-                      {ticket.ticket_code}
-                    </span>
-                  </div>
+                {/* BODY COMPACT (~1/4 SIZE) */}
+                <div style={{ padding: '4px 6px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px' }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{
+                      fontSize: '9px',
+                      fontWeight: '800',
+                      color: '#0f172a',
+                      lineHeight: '1.2',
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis'
+                    }}>
+                      {ticket.student_name}
+                    </div>
 
-                  {/* STUDENT & VEHICLE DETAILS */}
-                  <div style={{ fontSize: '12px', lineHeight: '1.45', color: '#1e293b' }}>
-                    <div><strong>Họ tên HS:</strong> <span style={{ color: '#0f172a', fontWeight: 'bold' }}>{ticket.student_name}</span></div>
-                    <div><strong>Lớp:</strong> <span style={{ color: '#be123c', fontWeight: 'bold' }}>{ticket.student_class}</span> ({ticket.grade_level})</div>
-                    
-                    {/* REALISTIC LICENSE PLATE BOX */}
-                    <div style={{ margin: '5px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <strong style={{ fontSize: '12px' }}>Biển số xe:</strong>
+                    {hasRealPlate ? (
                       <div style={{
                         display: 'inline-block',
-                        padding: '1px 8px',
-                        border: '1.5px solid #1e293b',
-                        borderRadius: '5px',
+                        marginTop: '2px',
+                        padding: '0 4px',
+                        border: '1px solid #1e293b',
+                        borderRadius: '3px',
                         backgroundColor: '#ffffff',
                         color: '#be123c',
                         fontWeight: '900',
-                        fontSize: '13.5px',
-                        letterSpacing: '0.8px'
+                        fontSize: '9.5px',
+                        letterSpacing: '0.3px',
+                        lineHeight: '1.3'
                       }}>
                         {ticket.license_plate}
                       </div>
+                    ) : (
+                      <div style={{ fontSize: '7.5px', fontStyle: 'italic', color: '#64748b', marginTop: '2px' }}>
+                        Xe chưa gắn biển số
+                      </div>
+                    )}
+
+                    <div style={{
+                      fontSize: '7.5px',
+                      color: '#334155',
+                      marginTop: '2px',
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis'
+                    }}>
+                      {ticket.vehicle_type}{cleanColor ? ` • ${cleanColor}` : ''}
                     </div>
 
-                    <div><strong>Loại xe:</strong> {ticket.vehicle_type}{ticket.vehicle_color ? ` • Màu: ${ticket.vehicle_color}` : ''}</div>
-                    <div style={{ fontSize: '11px', color: '#475569', marginTop: '2px' }}><strong>Thời hạn:</strong> Từ {ticket.start_date} Đến {ticket.end_date}</div>
+                    <div style={{ fontSize: '7px', color: '#0f766e', fontWeight: '700', marginTop: '1px', whiteSpace: 'nowrap' }}>
+                      HSD: {fmtShort(ticket.start_date)}–{fmtShort(ticket.end_date)}
+                    </div>
                   </div>
 
-                  {/* FOOTER QR & SIGNATURE AREA */}
-                  <div style={{ marginTop: '8px', paddingTop: '6px', borderTop: '1px dashed #cbd5e1', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                    <div style={{ textAlign: 'center' }}>
-                      <QrCode size={40} color="#1e293b" />
-                      <div style={{ fontSize: '8px', color: '#64748b', fontWeight: 'bold', marginTop: '1px' }}>CHECK-IN</div>
-                    </div>
-                    <div style={{ textAlign: 'right', color: '#1e293b' }}>
-                      <div style={{ fontSize: '10.5px', fontWeight: 'bold', color: '#be123c' }}>XÁC NHẬN LÃNH ĐẠO TRƯỜNG</div>
+                  {/* QR + MÃ VÉ DUY NHẤT */}
+                  <div style={{ textAlign: 'center', flexShrink: 0 }}>
+                    <QRCodeSVG value={ticket.ticket_code || ticket.license_plate || 'CBQ'} size={36} level="M" />
+                    <div style={{
+                      fontSize: '6px',
+                      fontWeight: '700',
+                      color: '#475569',
+                      marginTop: '1px',
+                      maxWidth: '42px',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap'
+                    }}>
+                      {ticket.ticket_code}
                     </div>
                   </div>
                 </div>
               </div>
-            ))}
+              );
+            })}
             </div>
           )}
         </div>

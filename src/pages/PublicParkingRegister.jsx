@@ -864,7 +864,7 @@ export default function PublicParkingRegister() {
                 </div>
                 <div style={styles.ticketRow}>
                   <span>Lớp:</span>
-                  <strong style={{ color: '#be123c', fontSize: '14px' }}>{successTicket.student_class} ({successTicket.grade_level})</strong>
+                  <strong style={{ color: '#be123c', fontSize: '14px' }}>{successTicket.student_class}</strong>
                 </div>
                 <div style={styles.ticketRow}>
                   <span>Biển số xe:</span>
