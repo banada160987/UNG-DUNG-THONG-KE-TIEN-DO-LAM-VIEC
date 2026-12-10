@@ -445,14 +445,31 @@ export default function AdminAwardEvaluation() {
         </div>
       </div>
 
-      {/* KPI SUMMARY & 10% CAP MONITOR */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px', marginBottom: '1.25rem' }}>
+      {/* KPI SUMMARY, 20% HTXSNV & 10% CSTĐCS CAP MONITOR */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '12px', marginBottom: '1.25rem' }}>
         <div className="glass" style={{ padding: '14px 16px', borderRadius: '12px', backgroundColor: '#ffffff', borderLeft: '4px solid #0284c7' }}>
           <div style={{ fontSize: '11.5px', fontWeight: '800', color: '#64748b' }}>TỔNG ĐẠT LAO ĐỘNG TIÊN TIẾN+</div>
           <div style={{ fontSize: '24px', fontWeight: '900', color: '#0284c7', marginTop: '4px' }}>
             {capStats.ldttCount} <span style={{ fontSize: '13px', fontWeight: 'normal', color: '#64748b' }}>/ {capStats.totalStaff} VC-NLĐ</span>
           </div>
           <div style={{ fontSize: '12px', color: '#475569' }}>Nữ được đề xuất: <strong>{totalBonusStats.femaleAwarded}/{totalBonusStats.totalAwarded}</strong></div>
+        </div>
+
+        <div className="glass" style={{
+          padding: '14px 16px',
+          borderRadius: '12px',
+          backgroundColor: excellentCapStats.isOverExcellentCap ? '#fef2f2' : '#f0fdf4',
+          borderLeft: `4px solid ${excellentCapStats.isOverExcellentCap ? '#dc2626' : '#0284c7'}`
+        }}>
+          <div style={{ fontSize: '11.5px', fontWeight: '800', color: excellentCapStats.isOverExcellentCap ? '#991b1b' : '#0369a1' }}>
+            KIỂM SOÁT TRẦN 20% HTXSNV
+          </div>
+          <div style={{ fontSize: '24px', fontWeight: '900', color: excellentCapStats.isOverExcellentCap ? '#dc2626' : '#0369a1', marginTop: '4px' }}>
+            {excellentCapStats.excellentCount} <span style={{ fontSize: '13px', fontWeight: 'bold' }}>/ tối đa {excellentCapStats.maxExcellentAllowed} ({excellentCapStats.excellentRatioPercent}%)</span>
+          </div>
+          <div style={{ fontSize: '12px', fontWeight: '700', color: excellentCapStats.isOverExcellentCap ? '#b91c1c' : '#0369a1' }}>
+            {excellentCapStats.isOverExcellentCap ? '⚠️ Vượt trần 20% xếp loại HTXSNV!' : '✅ Đảm bảo <= 20% HTXSNV'}
+          </div>
         </div>
 
         <div className="glass" style={{
@@ -1127,7 +1144,7 @@ export default function AdminAwardEvaluation() {
               <thead>
                 <tr style={{ backgroundColor: '#f8fafc', borderBottom: '2px solid #cbd5e1', textAlign: 'left', color: '#334155' }}>
                   <th style={{ padding: '8px' }}>Viên chức</th>
-                  <th style={{ padding: '8px', width: '78px' }}>Năm vào ngành</th>
+                  <th style={{ padding: '8px', width: '92px' }}>Năm vào ngành / ĐBKK</th>
                   {HISTORY_SCHOOL_YEARS.map(y => (
                     <th key={y} style={{ padding: '8px', minWidth: '95px' }}>{y}</th>
                   ))}
@@ -1152,7 +1169,16 @@ export default function AdminAwardEvaluation() {
                           placeholder="VD: 2006"
                           value={ind.start_edu_year || ''}
                           onChange={e => updateIndividual(ind.id, { start_edu_year: e.target.value })}
-                          style={{ ...styles.cellInput, width: '70px', textAlign: 'center' }}
+                          style={{ ...styles.cellInput, width: '76px', textAlign: 'center' }}
+                        />
+                        <input
+                          type="number"
+                          min="0"
+                          placeholder="ĐBKK (năm)"
+                          title="Số năm công tác vùng ĐBKK (được nhân đôi khi xét Kỷ niệm chương)"
+                          value={ind.dbkk_years || ''}
+                          onChange={e => updateIndividual(ind.id, { dbkk_years: Number(e.target.value) || 0 })}
+                          style={{ ...styles.cellInput, width: '76px', textAlign: 'center', marginTop: '3px', fontSize: '11px' }}
                         />
                         {fc.yearsInEdu > 0 && (
                           <div style={{ fontSize: '10.5px', color: '#0369a1', marginTop: '2px', textAlign: 'center' }}>{fc.yearsInEdu} năm</div>
