@@ -37,6 +37,7 @@ import {
 import { DEFAULT_PERIOD_TIMINGS, getStoredPeriodTimings } from './PublicSchedule';
 import { saveTimetableConfigToCloud, fetchTimetableConfigFromCloud } from '../utils/timetableConfigSync';
 import { safeSetItem, safeGetItem, cleanStorageQuota, getStorageUsage } from '../utils/safeStorage';
+import masterTimetableData from '../data/master_timetable.json';
 
 export const PRESET_TIMINGS_STANDARD = [
   { period: 1, session: 'Sáng', start: '07:00', end: '07:45', label: 'Tiết 1 (07:00 - 07:45)' },
@@ -79,7 +80,7 @@ export const PRESET_TIMINGS_SHORT = [
 
 
 export default function AdminSchedule() {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
 
 const [activeTab, setActiveTab] = useState('bgh_schedule'); // 'bgh_schedule' | 'timetable_excel'
   const [schedules, setSchedules] = useState([]);
@@ -208,192 +209,7 @@ const [showTkbMetaModal, setShowTkbMetaModal] = useState(false);
 useEffect(() => {
     fetchSchedules();
     fetchTimetableData();
-    fetchStudentRegistrations();
   }, []);
-
-  const fetchStudentRegistrations = async () => {
-    try {
-      const client = supabase2Admin || supabaseAdmin || supabase2 || supabase;
-      const [clubRes, tuitionRes] = await Promise.all([
-        client.from('cbq_student_registrations').select('*').eq('campaign_id', 'f49de727-f109-4b95-88e8-a68c21741ebd'),
-        client.from('cbq_student_registrations').select('*').eq('campaign_id', 'dd06f624-3aed-4eea-bec5-401e43979aa0')
-      ]);
-
-      if (!clubRes.error && clubRes.data && clubRes.data.length > 0) {
-        setStudentRegistrations(clubRes.data);
-        localStorage.setItem('cbq_student_registrations', JSON.stringify(clubRes.data));
-      }
-      if (!tuitionRes.error && tuitionRes.data && tuitionRes.data.length > 0) {
-        setStudentTuitionRegistrations(tuitionRes.data);
-        localStorage.setItem('cbq_student_tuition_registrations', JSON.stringify(tuitionRes.data));
-      }
-    } catch (err) {
-      console.warn("Lỗi nạp đăng ký học sinh:", err);
-    }
-  };
-
-  const handleSyncClubsFromDatabase = async () => {
-    try {
-      const client = supabase2Admin || supabaseAdmin || supabase2 || supabase;
-      const [clubRes, tuitionRes] = await Promise.all([
-        client.from('cbq_student_registrations').select('*').eq('campaign_id', 'f49de727-f109-4b95-88e8-a68c21741ebd'),
-        client.from('cbq_student_registrations').select('*').eq('campaign_id', 'dd06f624-3aed-4eea-bec5-401e43979aa0')
-      ]);
-
-      const targetClubRegs = (clubRes.data && clubRes.data.length > 0) ? clubRes.data : studentRegistrations;
-      const targetTuitionRegs = (tuitionRes.data && tuitionRes.data.length > 0) ? tuitionRes.data : studentTuitionRegistrations;
-
-      if (targetClubRegs && targetClubRegs.length > 0) {
-        setStudentRegistrations(targetClubRegs);
-        localStorage.setItem('cbq_student_registrations', JSON.stringify(targetClubRegs));
-      }
-      if (targetTuitionRegs && targetTuitionRegs.length > 0) {
-        setStudentTuitionRegistrations(targetTuitionRegs);
-        localStorage.setItem('cbq_student_tuition_registrations', JSON.stringify(targetTuitionRegs));
-      }
-
-      // 1. Đồng bộ 7 Câu Lạc Bộ Thực Tế
-      const clubMap = {
-        '1) Câu lạc bộ Tiếng Anh': {
-          id: 'act_clb_1_tieng_anh',
-          name: '1) Câu lạc bộ Tiếng Anh',
-          type: 'club',
-          category: 'Câu lạc bộ Học thuật',
-          teacher_name: 'Phạm Thị Thu Hiền (AV)',
-          room: 'Phòng Lab Ngoại ngữ',
-          periods_per_week: 2,
-          color: '#6366f1',
-          badge: '🗣️ CLB Tiếng Anh',
-          classes: new Set()
-        },
-        '2) Câu lạc bộ Thể duc - Thể thao': {
-          id: 'act_clb_2_the_thao',
-          name: '2) Câu lạc bộ Thể dục - Thể thao',
-          type: 'club',
-          category: 'Câu lạc bộ Thể thao',
-          teacher_name: 'Hồ Anh Tuấn',
-          room: 'Nhà thi đấu Đa năng & Sân bóng',
-          periods_per_week: 2,
-          color: '#16a34a',
-          badge: '⚽ CLB Thể thao',
-          classes: new Set()
-        },
-        '3) Câu lạc bộ Văn nghệ - Mĩ thuật': {
-          id: 'act_clb_3_van_nghe',
-          name: '3) Câu lạc bộ Văn nghệ - Mĩ thuật',
-          type: 'club',
-          category: 'Câu lạc bộ Nghệ thuật',
-          teacher_name: 'Phan Thị Hòa',
-          room: 'Hội trường & Phòng Mỹ thuật',
-          periods_per_week: 2,
-          color: '#ec4899',
-          badge: '🎨 CLB Văn nghệ - MT',
-          classes: new Set()
-        },
-        '4) Câu lạc bộ STEM - STEAM - Khoa học kĩ thuật - Khởi nghiệp ': {
-          id: 'act_clb_4_stem',
-          name: '4) Câu lạc bộ STEM - STEAM - Khoa học kĩ thuật - Khởi nghiệp',
-          type: 'club',
-          category: 'Câu lạc bộ Kỹ năng',
-          teacher_name: 'Lương Thị Kim Thu',
-          room: 'Phòng Máy tính 1 (STEM)',
-          periods_per_week: 2,
-          color: '#0284c7',
-          badge: '🚀 CLB STEM',
-          classes: new Set()
-        },
-        '5) Câu lạc bộ Truyền thông và Cộng đồng': {
-          id: 'act_clb_5_truyen_thong',
-          name: '5) Câu lạc bộ Truyền thông và Cộng đồng',
-          type: 'club',
-          category: 'Câu lạc bộ Kỹ năng',
-          teacher_name: 'Lê Thị Hồng Nhung',
-          room: 'Phòng Studio Truyền thông',
-          periods_per_week: 2,
-          color: '#059669',
-          badge: '📢 CLB Truyền thông',
-          classes: new Set()
-        },
-        '6) Câu lạc bộ Ứng dụng AI': {
-          id: 'act_clb_6_ai',
-          name: '6) Câu lạc bộ Ứng dụng AI',
-          type: 'club',
-          category: 'Câu lạc bộ Kỹ năng',
-          teacher_name: 'Võ Xe',
-          room: 'Phòng Máy tính 2',
-          periods_per_week: 2,
-          color: '#7c3aed',
-          badge: '🤖 CLB Ứng dụng AI',
-          classes: new Set()
-        },
-        '7) Câu lạc bộ Phát triển kĩ năng - Khai phá tư duy': {
-          id: 'act_clb_7_tu_duy',
-          name: '7) Câu lạc bộ Phát triển kĩ năng - Khai phá tư duy',
-          type: 'club',
-          category: 'Câu lạc bộ Kỹ năng',
-          teacher_name: 'Trương Thị Hoàng Lam',
-          room: 'Phòng Chuyên đề 1',
-          periods_per_week: 2,
-          color: '#d97706',
-          badge: '💡 CLB Khai phá tư duy',
-          classes: new Set()
-        }
-      };
-
-      (targetClubRegs || []).forEach(r => {
-        const resp = r.responses || {};
-        const cName = r.student_class;
-        if (!cName) return;
-        Object.values(resp).forEach(val => {
-          const arr = Array.isArray(val) ? val : [val];
-          arr.forEach(clubStr => {
-            if (!clubStr) return;
-            Object.keys(clubMap).forEach(k => {
-              if (clubStr.includes(k) || k.includes(clubStr)) {
-                clubMap[k].classes.add(cName);
-              }
-            });
-          });
-        });
-      });
-
-      const syncedClubs = Object.values(clubMap).map(c => ({
-        ...c,
-        target_classes: Array.from(c.classes).sort()
-      }));
-
-      // 2. Lấy 10 Lớp Học Thêm Khối 12 chuẩn
-      const defaultTuition = (DEFAULT_EXTRACURRICULAR_ACTIVITIES || []).filter(a => a.type === 'tuition');
-      // Bổ sung lớp mục tiêu thực tế từ 119 học sinh
-      (targetTuitionRegs || []).forEach(r => {
-        const resp = r.responses || {};
-        const cName = r.student_class;
-        if (!cName) return;
-        const subjects = resp.field_tuition_subjects || [];
-        subjects.forEach(subj => {
-          defaultTuition.forEach(tc => {
-            if (tc.subject && subj.includes(tc.subject)) {
-              if (!tc.target_classes.includes(cName)) {
-                tc.target_classes.push(cName);
-              }
-            }
-          });
-        });
-      });
-
-      // 3. Đội tuyển HSG
-      const hsgTeams = (DEFAULT_EXTRACURRICULAR_ACTIVITIES || []).filter(a => a.type === 'hsg');
-
-      const finalActivities = [...defaultTuition, ...syncedClubs, ...hsgTeams];
-
-      setExtracurricularActivities(finalActivities);
-      localStorage.setItem('cbq_extracurricular_activities', JSON.stringify(finalActivities));
-
-      alert(`🎉 ĐÃ ĐỒNG BỘ TOÀN DIỆN THÀNH CÔNG TỪ SUPABASE:\n- ${syncedClubs.length} Câu Lạc Bộ (${targetClubRegs.length} lượt học sinh đăng ký)\n- ${defaultTuition.length} Lớp Học Thêm Khối 12 GDPT 2018 (${targetTuitionRegs.length} học sinh)\n- ${hsgTeams.length} Đội Tuyển Bồi Dưỡng HSG\n- Tự động kích hoạt cơ chế cách ly chống trùng giờ cho 113 học sinh (95%) học cả 2 hoạt động!`);
-    } catch (err) {
-      alert("Lỗi đồng bộ: " + err.message);
-    }
-  };
 
   async function fetchSchedules() {
     setLoading(true);
@@ -478,23 +294,6 @@ useEffect(() => {
         safeSetItem('cbq_master_timetable', finalTimetable);
       }
 
-      // Tự động trích xuất và đồng bộ phân công chuyên môn cho toàn bộ 34 lớp
-      if (finalTimetable && finalTimetable.length > 0) {
-        const cachedAsgs = safeGetItem('cbq_teaching_assignments');
-        if (!cachedAsgs || JSON.parse(cachedAsgs).length === 0) {
-          const extracted = extractAssignmentsFromTimetable(finalTimetable);
-          setTeachingAssignments(extracted);
-          safeSetItem('cbq_teaching_assignments', extracted);
-        } else {
-          try {
-            setTeachingAssignments(JSON.parse(cachedAsgs));
-          } catch(e) {
-            const extracted = extractAssignmentsFromTimetable(finalTimetable);
-            setTeachingAssignments(extracted);
-            safeSetItem('cbq_teaching_assignments', extracted);
-          }
-        }
-      }
     } catch (err) {
       console.warn("Lỗi tải TKB từ Cloud, chuyển sang bộ nhớ đệm cục bộ:", err);
       const cached = safeGetItem('cbq_master_timetable');
@@ -504,27 +303,13 @@ useEffect(() => {
           const rawItems = Array.isArray(parsed) ? parsed : parsed?.data || [];
           const processed = processRawTimetableItems(rawItems);
           setTimetableData(processed);
-          const extracted = extractAssignmentsFromTimetable(processed);
-          setTeachingAssignments(extracted);
           return;
         } catch (_) {}
       }
       const fallback = processRawTimetableItems(masterTimetableData);
       setTimetableData(fallback);
-      const extracted = extractAssignmentsFromTimetable(fallback);
-      setTeachingAssignments(extracted);
     }
   }
-
-  useEffect(() => {
-    const weekParam = searchParams.get('week');
-    if (weekParam && Number(weekParam) >= 1 && Number(weekParam) <= 35) {
-      const wNum = Number(weekParam);
-      if (wNum !== selectedWeekNo) {
-        handleSelectWeek(wNum);
-      }
-    }
-  }, [searchParams, schedules]);
 
   
 const handleCopyAdminEditLink = () => {
@@ -544,10 +329,12 @@ const handleCopyAdminEditLink = () => {
   };
 
   // --- 35 WEEKS BGH SCHEDULE ACTIONS ---
-  const handleSelectWeek = (wNo) => {
+  const handleSelectWeek = (wNo, syncUrl = true) => {
     const wNum = Number(wNo) || 1;
     setSelectedWeekNo(wNum);
-    setSearchParams({ week: wNum }, { replace: true });
+    if (syncUrl && searchParams.get('week') !== String(wNum)) {
+      setSearchParams({ week: String(wNum) }, { replace: true });
+    }
     const targetWeek = schoolWeeks[wNum - 1] || schoolWeeks[0];
 
     // Check if this week is already saved in DB or local
@@ -604,8 +391,11 @@ const handleCopyAdminEditLink = () => {
   };
 
   useEffect(() => {
-    handleSelectWeek(1);
-  }, [schedules]);
+    const weekParam = searchParams.get('week');
+    const parsedWeek = Number(weekParam);
+    const targetW = (weekParam && parsedWeek >= 1 && parsedWeek <= 35) ? parsedWeek : selectedWeekNo;
+    handleSelectWeek(targetW, false);
+  }, [schedules, searchParams]);
 
   const handleUpdateDayItem = (index, field, value) => {
     const updated = [...dayItems];
@@ -1100,8 +890,9 @@ const handleCopyAdminEditLink = () => {
   };
 
   const handleLoadSampleTimetable = async () => {
-    setTimetableData(SAMPLE_TIMETABLE_DATA);
-    safeSetItem('cbq_master_timetable', SAMPLE_TIMETABLE_DATA);
+    const sampleData = processRawTimetableItems(masterTimetableData);
+    setTimetableData(sampleData);
+    safeSetItem('cbq_master_timetable', sampleData);
     alert("🎉 Đã khôi phục Thời Khóa Biểu Mẫu Chuẩn cho THPT Cao Bá Quát!");
   };
 
@@ -1150,158 +941,7 @@ const handleCopyAdminEditLink = () => {
     });
   };
 
-  // --- PRO SCHEDULER INITIALIZATION & EFFECTS ---
-  useEffect(() => {
-    try {
-      const savedAssignments = localStorage.getItem('cbq_teaching_assignments');
-      if (savedAssignments) {
-        const parsed = JSON.parse(savedAssignments);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          const validOnly = parsed.filter(a => isValidStudentClass(a.student_class));
-          setTeachingAssignments(validOnly);
-          return;
-        }
-      }
-    } catch (e) {
-      console.warn("Lỗi load cached assignments:", e);
-    }
-
-    if (timetableData && timetableData.length > 0) {
-      const extracted = extractAssignmentsFromTimetable(timetableData);
-      if (Array.isArray(extracted) && extracted.length > 0) {
-        setTeachingAssignments(extracted);
-        safeSetItem('cbq_teaching_assignments', extracted);
-        return;
-      }
-    }
-
-    // Default fallback: 442 chuẩn phân công THPT Cao Bá Quát
-    const defaults = getDefaultTeachingAssignments();
-    if (defaults && defaults.length > 0) {
-      setTeachingAssignments(defaults);
-      safeSetItem('cbq_teaching_assignments', defaults);
-    }
-  }, [timetableData]);
-
-  useEffect(() => {
-    try {
-      const savedSchoolLocks = localStorage.getItem('cbq_school_locks');
-      if (savedSchoolLocks) {
-        const parsed = JSON.parse(savedSchoolLocks);
-        if (Array.isArray(parsed)) setSchoolLocks(parsed);
-      }
-      
-      const savedTeacherLocks = localStorage.getItem('cbq_teacher_locks');
-      if (savedTeacherLocks) {
-        const parsed = JSON.parse(savedTeacherLocks);
-        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) setTeacherLocks(parsed);
-      }
-
-      const savedPins = localStorage.getItem('cbq_pinned_slots');
-      if (savedPins) {
-        const parsedPins = JSON.parse(savedPins);
-        if (Array.isArray(parsedPins)) setPinnedSlots(parsedPins);
-      }
-
-      const savedScenarios = localStorage.getItem('cbq_timetable_scenarios');
-      if (savedScenarios) {
-        const parsedSc = JSON.parse(savedScenarios);
-        if (Array.isArray(parsedSc)) {
-          setScenarios(parsedSc);
-          if (parsedSc.length >= 2) {
-            setCompareScenarioA(parsedSc[0].id);
-            setCompareScenarioB(parsedSc[1].id);
-          } else if (parsedSc.length === 1) {
-            setCompareScenarioA(parsedSc[0].id);
-          }
-        }
-      }
-
-      const savedDraft = localStorage.getItem('cbq_draft_timetable');
-      if (savedDraft) {
-        const parsed = JSON.parse(savedDraft);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          const cleanedDraft = parsed.map(item => ({
-            ...item,
-            teacher_name: getFullTeacherName(item.teacher_name, item.subject)
-          }));
-          setDraftSchedule(cleanedDraft);
-
-          // Đồng bộ các tiết có cờ isPinned
-          const draftPins = cleanedDraft.filter(item => item.isPinned);
-          if (draftPins.length > 0) {
-            setPinnedSlots(prev => {
-              const combined = [...prev];
-              draftPins.forEach(dp => {
-                if (!combined.some(cp => cp.student_class === dp.student_class && cp.day_of_week === dp.day_of_week && Number(cp.period) === Number(dp.period))) {
-                  combined.push(dp);
-                }
-              });
-              return combined;
-            });
-          }
-
-          const diag = generateAiDiagnostics(cleanedDraft, teachingAssignments || [], teacherLocks || {});
-          setSolverResult({
-            success: true,
-            qualityScore: diag?.qualityScore ?? 100,
-            clashCount: diag?.clashCount ?? 0,
-            totalGaps: diag?.totalGaps ?? 0,
-            stats: { totalPlaced: cleanedDraft.length, totalRequired: cleanedDraft.length, durationMs: 0 },
-            unplacedCount: 0,
-            unplacedList: [],
-            teacherClashList: diag?.teacherClashList || [],
-            teachersWithGaps: diag?.teachersWithGaps || []
-          });
-        }
-      }
-    } catch (e) {
-      console.warn("Lỗi load cached scheduler data:", e);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (availableClasses.length > 0 && !studioSelectedClass) {
-      setStudioSelectedClass(availableClasses[0]);
-    }
-    if (availableTeachers.length > 0 && !studioSelectedTeacher) {
-      setStudioSelectedTeacher(availableTeachers[0]);
-    }
-    if (availableTeachers.length > 0 && !selectedLockTeacher) {
-      setSelectedLockTeacher(availableTeachers[0]);
-    }
-  }, [availableClasses, availableTeachers]);
-
-  useEffect(() => {
-    try {
-      const savedGroupA = localStorage.getItem('cbq_rotation_group_a');
-      if (savedGroupA) {
-        const parsedA = JSON.parse(savedGroupA);
-        if (Array.isArray(parsedA)) setRotationGroupA(parsedA);
-      }
-      const savedGroupB = localStorage.getItem('cbq_rotation_group_b');
-      if (savedGroupB) {
-        const parsedB = JSON.parse(savedGroupB);
-        if (Array.isArray(parsedB)) setRotationGroupB(parsedB);
-      }
-      const savedCycle = localStorage.getItem('cbq_active_rotation_cycle');
-      if (savedCycle) setActiveRotationCycle(savedCycle);
-      const savedC1 = localStorage.getItem('cbq_cycle_1_timetable');
-      if (savedC1) {
-        const parsedC1 = JSON.parse(savedC1);
-        if (Array.isArray(parsedC1)) setCycle1Draft(parsedC1);
-      }
-      const savedC2 = localStorage.getItem('cbq_cycle_2_timetable');
-      if (savedC2) {
-        const parsedC2 = JSON.parse(savedC2);
-        if (Array.isArray(parsedC2)) setCycle2Draft(parsedC2);
-      }
-    } catch (e) {
-      console.warn("Lỗi load rotation data:", e);
-    }
-  }, []);
-
-  // --- PRO SCHEDULER ACTIONS ---
+  // --- TKB METADATA & PERIOD TIMINGS ACTIONS ---
   
 const handleSaveTkbMetadata = async (customMeta) => {
     const metaToSave = {
