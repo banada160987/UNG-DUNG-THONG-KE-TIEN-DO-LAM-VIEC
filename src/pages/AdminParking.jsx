@@ -1280,9 +1280,9 @@ export default function AdminParking() {
                   </div>
                 </div>
 
-                {/* BODY TOP: THÔNG TIN (TRÁI) + QR & MÃ VÉ (GÓC PHẢI) */}
+                {/* BODY TOP: GỌN GÀNG SÁT LÊN TRÊN */}
                 <div style={{
-                  padding: '5px 6px 4px 7px',
+                  padding: '4px 6px 3px 7px',
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'flex-start',
@@ -1291,27 +1291,27 @@ export default function AdminParking() {
                 }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{
-                      fontSize: '10px',
+                      fontSize: '9.5px',
                       fontWeight: '900',
                       color: '#0f172a',
-                      lineHeight: '1.2',
+                      lineHeight: '1.15',
                       wordBreak: 'break-word'
                     }}>
                       {ticket.student_name}
                     </div>
 
-                    <div style={{ marginTop: '3px' }}>
+                    <div style={{ marginTop: '2px' }}>
                       {hasRealPlate ? (
                         <div style={{
                           display: 'inline-block',
-                          padding: '1px 5px',
+                          padding: '0 4px',
                           border: '1.5px solid #0f172a',
                           borderRadius: '3px',
                           backgroundColor: '#ffffff',
                           color: '#be123c',
                           fontWeight: '900',
-                          fontSize: '9.5px',
-                          letterSpacing: '0.3px',
+                          fontSize: '9px',
+                          letterSpacing: '0.2px',
                           lineHeight: '1.25'
                         }}>
                           {ticket.license_plate}
@@ -1320,7 +1320,7 @@ export default function AdminParking() {
                         <div style={{
                           display: 'inline-block',
                           maxWidth: '100%',
-                          padding: '1px 4px',
+                          padding: '0 4px',
                           border: '1px dashed #0284c7',
                           borderRadius: '3px',
                           backgroundColor: '#f0f9ff',
@@ -1338,11 +1338,11 @@ export default function AdminParking() {
                     </div>
 
                     <div style={{
-                      fontSize: '8px',
+                      fontSize: '7.5px',
                       fontWeight: '600',
                       color: '#1e293b',
-                      marginTop: '3px',
-                      lineHeight: '1.2',
+                      marginTop: '2px',
+                      lineHeight: '1.15',
                       whiteSpace: 'nowrap',
                       overflow: 'hidden',
                       textOverflow: 'ellipsis'
@@ -1352,13 +1352,13 @@ export default function AdminParking() {
                   </div>
 
                   {/* QR + MÃ VÉ ĐẶT GÓC PHẢI TRÊN */}
-                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flexShrink: 0, width: '48px' }}>
-                    <QRCodeSVG value={ticket.ticket_code || ticket.license_plate || 'CBQ'} size={40} level="M" fgColor="#0f172a" bgColor="#ffffff" />
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flexShrink: 0, width: '44px' }}>
+                    <QRCodeSVG value={ticket.ticket_code || ticket.license_plate || 'CBQ'} size={36} level="M" fgColor="#0f172a" bgColor="#ffffff" />
                     <div style={{
                       fontSize: '5.5px',
                       fontWeight: '800',
                       color: '#0284c7',
-                      marginTop: '2px',
+                      marginTop: '1px',
                       width: '100%',
                       textAlign: 'center',
                       overflow: 'hidden',
@@ -1370,9 +1370,9 @@ export default function AdminParking() {
                   </div>
                 </div>
 
-                {/* BODY BOTTOM: HSD (TRÁI) | XÁC NHẬN LÃNH ĐẠO (PHẢI - GỌN KHÔNG THỪA KHOẢNG TRỐNG) */}
+                {/* BODY BOTTOM: HSD (TRÁI) | XÁC NHẬN LÃNH ĐẠO (PHẢI - TRỐNG ĐỂ KÝ & ĐÓNG DẤU) */}
                 <div style={{
-                  padding: '4px 7px 5px 7px',
+                  padding: '3px 7px 4px 7px',
                   borderTop: '1px dashed #cbd5e1',
                   display: 'flex',
                   justifyContent: 'space-between',
@@ -1381,10 +1381,10 @@ export default function AdminParking() {
                   minWidth: 0
                 }}>
                   <div style={{ flexShrink: 0 }}>
-                    <div style={{ fontSize: '7px', color: '#0f766e', fontWeight: '800', lineHeight: '1.2' }}>
+                    <div style={{ fontSize: '6.5px', color: '#0f766e', fontWeight: '800', lineHeight: '1.15' }}>
                       HSD:
                     </div>
-                    <div style={{ fontSize: '7.5px', color: '#0f172a', fontWeight: '800', lineHeight: '1.25' }}>
+                    <div style={{ fontSize: '7px', color: '#0f172a', fontWeight: '800', lineHeight: '1.2' }}>
                       {fmtShort(ticket.start_date)}–{fmtShort(ticket.end_date)}
                     </div>
                   </div>
@@ -1394,16 +1394,12 @@ export default function AdminParking() {
                     minWidth: 0,
                     display: 'flex',
                     flexDirection: 'column',
-                    justifyContent: 'space-between',
                     alignItems: 'center',
                     textAlign: 'center',
-                    minHeight: '34px'
+                    minHeight: '30px'
                   }}>
                     <div style={{ fontSize: '6.5px', fontWeight: '900', color: '#be123c', lineHeight: '1.15', textTransform: 'uppercase' }}>
                       XÁC NHẬN LÃNH ĐẠO
-                    </div>
-                    <div style={{ fontSize: '6px', color: '#64748b', fontStyle: 'italic', marginTop: '14px' }}>
-                      (Ký, đóng dấu)
                     </div>
                   </div>
                 </div>
