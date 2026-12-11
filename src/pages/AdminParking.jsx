@@ -1250,7 +1250,6 @@ export default function AdminParking() {
               <div key={idx} className="print-ticket-card-item" style={{
                 width: '100%',
                 minWidth: 0,
-                aspectRatio: '1 / 0.96',
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
@@ -1289,9 +1288,9 @@ export default function AdminParking() {
                   </div>
                 </div>
 
-                {/* BODY TOP: ĐẨY SÁT LÊN TRÊN | THÔNG TIN (TRÁI) + QR & MÃ VÉ (GÓC PHẢI) */}
+                {/* BODY TOP: THÔNG TIN (TRÁI) + QR & MÃ VÉ (GÓC PHẢI) */}
                 <div style={{
-                  padding: '6px 6px 4px 7px',
+                  padding: '5px 6px 4px 7px',
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'flex-start',
@@ -1326,8 +1325,22 @@ export default function AdminParking() {
                           {ticket.license_plate}
                         </div>
                       ) : (
-                        <div style={{ fontSize: '7.5px', fontWeight: '700', fontStyle: 'italic', color: '#475569' }}>
-                          Xe chưa gắn biển số
+                        <div style={{
+                          display: 'inline-block',
+                          maxWidth: '100%',
+                          padding: '1px 4px',
+                          border: '1px dashed #0284c7',
+                          borderRadius: '3px',
+                          backgroundColor: '#f0f9ff',
+                          color: '#0369a1',
+                          fontWeight: '800',
+                          fontSize: '7.5px',
+                          lineHeight: '1.25',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis'
+                        }}>
+                          {ticket.license_plate || ticket.ticket_code}
                         </div>
                       )}
                     </div>
@@ -1346,7 +1359,7 @@ export default function AdminParking() {
                     </div>
                   </div>
 
-                  {/* QR + MÃ VÉ ĐẶT GÓC PHẢI TRÊN LẤP KHOẢNG TRỐNG */}
+                  {/* QR + MÃ VÉ ĐẶT GÓC PHẢI TRÊN */}
                   <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flexShrink: 0, width: '48px' }}>
                     <QRCodeSVG value={ticket.ticket_code || ticket.license_plate || 'CBQ'} size={40} level="M" fgColor="#0f172a" bgColor="#ffffff" />
                     <div style={{
@@ -1365,19 +1378,18 @@ export default function AdminParking() {
                   </div>
                 </div>
 
-                {/* BODY BOTTOM: HSD (TRÁI) | XÁC NHẬN LÃNH ĐẠO (PHẢI - RỘNG RÃI KÝ TÊN) */}
+                {/* BODY BOTTOM: HSD (TRÁI) | XÁC NHẬN LÃNH ĐẠO (PHẢI - GỌN KHÔNG THỪA KHOẢNG TRỐNG) */}
                 <div style={{
                   padding: '4px 7px 5px 7px',
                   borderTop: '1px dashed #cbd5e1',
-                  flex: 1,
                   display: 'flex',
                   justifyContent: 'space-between',
-                  alignItems: 'stretch',
+                  alignItems: 'flex-start',
                   gap: '6px',
                   minWidth: 0
                 }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', flexShrink: 0 }}>
-                    <div style={{ fontSize: '7px', color: '#0f766e', fontWeight: '800', lineHeight: '1.25' }}>
+                  <div style={{ flexShrink: 0 }}>
+                    <div style={{ fontSize: '7px', color: '#0f766e', fontWeight: '800', lineHeight: '1.2' }}>
                       HSD:
                     </div>
                     <div style={{ fontSize: '7.5px', color: '#0f172a', fontWeight: '800', lineHeight: '1.25' }}>
@@ -1392,12 +1404,13 @@ export default function AdminParking() {
                     flexDirection: 'column',
                     justifyContent: 'space-between',
                     alignItems: 'center',
-                    textAlign: 'center'
+                    textAlign: 'center',
+                    minHeight: '34px'
                   }}>
                     <div style={{ fontSize: '6.5px', fontWeight: '900', color: '#be123c', lineHeight: '1.15', textTransform: 'uppercase' }}>
                       XÁC NHẬN LÃNH ĐẠO
                     </div>
-                    <div style={{ fontSize: '6px', color: '#64748b', fontStyle: 'italic' }}>
+                    <div style={{ fontSize: '6px', color: '#64748b', fontStyle: 'italic', marginTop: '14px' }}>
                       (Ký, đóng dấu)
                     </div>
                   </div>
