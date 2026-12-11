@@ -131,7 +131,7 @@ export default function MobileBottomNav() {
     <>
       {/* 1. THANH ĐIỀU HƯỚNG DƯỚI ĐÁY MÀN HÌNH (MOBILE NATIVE BOTTOM BAR) */}
       <nav 
-        className="cbq-mobile-bottom-nav" 
+        className="cbq-mobile-bottom-nav no-print" 
         aria-label="Mobile Navigation"
         style={{
           position: 'fixed',

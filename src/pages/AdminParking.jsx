@@ -1104,7 +1104,7 @@ export default function AdminParking() {
             height: auto !important;
             max-height: none !important;
           }
-          header, nav, sidebar, footer, .no-print, .glass, .layout-sidebar, .hamburger-btn {
+          header, nav, aside, sidebar, footer, .no-print, .glass, .layout-sidebar, .hamburger-btn, .cbq-mobile-bottom-nav {
             display: none !important;
           }
           body {
@@ -1145,17 +1145,6 @@ export default function AdminParking() {
       {/* PRINT MODAL CARD / STICKER (Hidden during regular display, visible on print) */}
       {selectedTicketsToPrint && selectedTicketsToPrint.length > 0 && (
         <div style={{ display: 'none' }} className="printable-card">
-          <div style={{ textAlign: 'center', marginBottom: '6px', borderBottom: `1.5px solid ${printMode === 'sticker' ? '#0f766e' : '#be123c'}`, paddingBottom: '4px' }}>
-            <div style={{ fontSize: '11px', fontWeight: 'bold', color: printMode === 'sticker' ? '#0f766e' : '#be123c', textTransform: 'uppercase' }}>
-              TRƯỜNG THPT CAO BÁ QUÁT — {printMode === 'sticker' ? 'NHÃN TEM DÁN XE HỌC SINH' : 'THẺ GỬI XE HỌC SINH'}
-            </div>
-            <div style={{ fontSize: '10px', color: '#0f172a', marginTop: '1px' }}>
-              {selectedClassFilter !== 'ALL' && <span style={{ marginRight: '8px' }}>Lớp: <b style={{ color: '#be123c' }}>{selectedClassFilter}</b></span>}
-              {selectedVehicleType !== 'ALL' && <span style={{ marginRight: '8px' }}>Loại: <b style={{ color: '#0284c7' }}>{selectedVehicleType}</b></span>}
-              <span>Tổng: <b style={{ color: '#166534' }}>{selectedTicketsToPrint.length} {printMode === 'sticker' ? 'nhãn' : 'vé'}</b></span>
-            </div>
-          </div>
-
           {printMode === 'sticker' ? (
             <div className="print-sticker-grid" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', padding: '2px' }}>
               {selectedTicketsToPrint.map((ticket, idx) => (
@@ -1235,10 +1224,13 @@ export default function AdminParking() {
           ) : (
             <div className="print-ticket-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '6px', padding: '2px' }}>
             {selectedTicketsToPrint.map((ticket, idx) => {
+              const rawPlate = String(ticket.license_plate || '').trim();
+              const normalizedPlate = rawPlate.toUpperCase();
               const hasRealPlate = Boolean(
-                ticket.license_plate &&
-                !String(ticket.license_plate).startsWith('TEM-') &&
-                !(ticket.ticket_code && String(ticket.license_plate).includes(ticket.ticket_code))
+                rawPlate &&
+                !normalizedPlate.startsWith('TEM-') &&
+                !(ticket.ticket_code && normalizedPlate.includes(String(ticket.ticket_code).toUpperCase())) &&
+                !['KHÔNG CÓ', 'KHONG CO', 'CHƯA CÓ', 'CHUA CO', 'NONE', 'N/A', '-'].includes(normalizedPlate)
               );
               const cleanColor = (ticket.vehicle_color || '').replace(/^màu\s+/i, '').trim();
               const fmtShort = (d) => {

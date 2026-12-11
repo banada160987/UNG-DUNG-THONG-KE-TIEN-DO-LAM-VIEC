@@ -376,9 +376,11 @@ function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
-      <FacebookMessengerWidget />
-      <ScrollToTopButton />
-      <PwaInstallPrompt />
+      <div className="no-print">
+        <FacebookMessengerWidget />
+        <ScrollToTopButton />
+        <PwaInstallPrompt />
+      </div>
     </ErrorBoundary>
   );
 }
