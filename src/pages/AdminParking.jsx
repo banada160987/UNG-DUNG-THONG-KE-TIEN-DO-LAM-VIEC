@@ -1396,7 +1396,7 @@ export default function AdminParking() {
                     flexDirection: 'column',
                     alignItems: 'center',
                     textAlign: 'center',
-                    minHeight: '30px'
+                    minHeight: '46px'
                   }}>
                     <div style={{ fontSize: '6.5px', fontWeight: '900', color: '#be123c', lineHeight: '1.15', textTransform: 'uppercase' }}>
                       XÁC NHẬN LÃNH ĐẠO
