@@ -1179,7 +1179,7 @@ export default function AdminParking() {
                 <div key={idx} className="print-ticket-card-item" style={{
                   width: '100%',
                   minWidth: 0,
-                  border: '1.5px solid #0f172a',
+                  border: '2.5px solid #000000',
                   borderRadius: '7px',
                   backgroundColor: '#ffffff',
                   boxSizing: 'border-box',

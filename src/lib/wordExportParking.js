@@ -395,13 +395,13 @@ export const generateParkingDistributionListWord = async (tickets = [], filterIn
   const headerCols = [
     { label: "STT", width: 5 },
     { label: "Mã vé", width: 13 },
-    { label: "Họ và tên học sinh", width: 18 },
+    { label: "Họ và tên học sinh", width: 20 },
     { label: "Lớp", width: 7 },
-    { label: "Biển số / Mã tem", width: 14 },
+    { label: "Biển số / Mã tem", width: 15 },
     { label: "Loại xe & Màu", width: 14 },
-    { label: "Thời hạn (HSD)", width: 11 },
-    { label: "Nhận Vé", width: 5 },
-    { label: "Nhận Tem", width: 5 },
+    { label: "HSD", width: 10 },
+    { label: "Vé", width: 4 },
+    { label: "Tem", width: 4 },
     { label: "Ký nhận", width: 8 }
   ];
 
@@ -411,12 +411,12 @@ export const generateParkingDistributionListWord = async (tickets = [], filterIn
       width: { size: col.width, type: WidthType.PERCENTAGE },
       verticalAlign: VerticalAlign.CENTER,
       shading: { fill: "E2E8F0" },
-      margins: { top: 80, bottom: 80, left: 60, right: 60 },
+      margins: { top: 70, bottom: 70, left: 45, right: 45 },
       borders: cellBorder,
       children: [
         new Paragraph({
           alignment: AlignmentType.CENTER,
-          children: [new TextRun({ text: col.label, font: "Times New Roman", size: 22, bold: true, color: "0F172A" })]
+          children: [new TextRun({ text: col.label, font: "Times New Roman", size: 20, bold: true, color: "0F172A" })]
         })
       ]
     }))
@@ -430,13 +430,13 @@ export const generateParkingDistributionListWord = async (tickets = [], filterIn
     const cells = [
       { text: String(idx + 1), align: AlignmentType.CENTER, width: 5 },
       { text: t.ticket_code || '', align: AlignmentType.CENTER, width: 13, bold: true },
-      { text: t.student_name || '', align: AlignmentType.LEFT, width: 18, bold: true },
+      { text: t.student_name || '', align: AlignmentType.LEFT, width: 20, bold: true },
       { text: t.student_class || '', align: AlignmentType.CENTER, width: 7, bold: true },
-      { text: t.license_plate || t.ticket_code || '', align: AlignmentType.CENTER, width: 14, bold: true },
+      { text: t.license_plate || t.ticket_code || '', align: AlignmentType.CENTER, width: 15, bold: true },
       { text: vehicleDesc, align: AlignmentType.LEFT, width: 14 },
-      { text: hsdText, align: AlignmentType.CENTER, width: 11 },
-      { text: "☐", align: AlignmentType.CENTER, width: 5 },
-      { text: "☐", align: AlignmentType.CENTER, width: 5 },
+      { text: hsdText, align: AlignmentType.CENTER, width: 10 },
+      { text: "☐", align: AlignmentType.CENTER, width: 4 },
+      { text: "☐", align: AlignmentType.CENTER, width: 4 },
       { text: "", align: AlignmentType.CENTER, width: 8 }
     ];
 
@@ -444,12 +444,12 @@ export const generateParkingDistributionListWord = async (tickets = [], filterIn
       children: cells.map(c => new TableCell({
         width: { size: c.width, type: WidthType.PERCENTAGE },
         verticalAlign: VerticalAlign.CENTER,
-        margins: { top: 70, bottom: 70, left: 60, right: 60 },
+        margins: { top: 60, bottom: 60, left: 45, right: 45 },
         borders: cellBorder,
         children: [
           new Paragraph({
             alignment: c.align,
-            children: [new TextRun({ text: c.text, font: "Times New Roman", size: 21, bold: Boolean(c.bold), color: "000000" })]
+            children: [new TextRun({ text: c.text, font: "Times New Roman", size: 19, bold: Boolean(c.bold), color: "000000" })]
           })
         ]
       }))
@@ -464,8 +464,8 @@ export const generateParkingDistributionListWord = async (tickets = [], filterIn
       {
         properties: {
           page: {
-            size: { orientation: PageOrientation.LANDSCAPE },
-            margin: { top: 720, bottom: 720, left: 850, right: 720 }
+            size: { orientation: PageOrientation.PORTRAIT },
+            margin: { top: 850, bottom: 850, left: 1020, right: 680 }
           }
         },
         children: [
