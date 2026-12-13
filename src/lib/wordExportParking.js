@@ -481,7 +481,65 @@ export const generateParkingDistributionListWord = async (tickets = [], filterIn
       .join('  |  ');
   };
 
-  const bodyElements = [];
+  const today = new Date();
+  const dateStr = `Đắk Lắk, ngày ${String(today.getDate()).padStart(2, '0')} tháng ${String(today.getMonth() + 1).padStart(2, '0')} năm ${today.getFullYear()}`;
+
+  const buildNationalHeader = (withPageBreak = false) => [
+    ...(withPageBreak ? [new Paragraph({ pageBreakBefore: true, spacing: { before: 0, after: 0 }, children: [] })] : []),
+    new Table({
+      width: { size: 100, type: WidthType.PERCENTAGE },
+      borders: { top: { style: BorderStyle.NONE }, bottom: { style: BorderStyle.NONE }, left: { style: BorderStyle.NONE }, right: { style: BorderStyle.NONE }, insideHorizontal: { style: BorderStyle.NONE }, insideVertical: { style: BorderStyle.NONE } },
+      rows: [
+        new TableRow({
+          children: [
+            new TableCell({
+              width: { size: 42, type: WidthType.PERCENTAGE },
+              children: [
+                new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "SỞ GIÁO DỤC VÀ ĐÀO TẠO ĐẮK LẮK", font: "Times New Roman", size: 21 })] }),
+                new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "TRƯỜNG THPT CAO BÁ QUÁT", font: "Times New Roman", size: 23, bold: true })] }),
+                new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "──────────────", font: "Times New Roman", size: 18 })] })
+              ]
+            }),
+            new TableCell({
+              width: { size: 58, type: WidthType.PERCENTAGE },
+              children: [
+                new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM", font: "Times New Roman", size: 23, bold: true })] }),
+                new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "Độc lập - Tự do - Hạnh phúc", font: "Times New Roman", size: 23, bold: true, underline: {} })] }),
+                new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 60 }, children: [new TextRun({ text: dateStr, font: "Times New Roman", size: 21, italics: true })] })
+              ]
+            })
+          ]
+        })
+      ]
+    })
+  ];
+
+  const buildSignatureBlock = (leftTitle, rightTitle) => new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    borders: { top: { style: BorderStyle.NONE }, bottom: { style: BorderStyle.NONE }, left: { style: BorderStyle.NONE }, right: { style: BorderStyle.NONE }, insideHorizontal: { style: BorderStyle.NONE }, insideVertical: { style: BorderStyle.NONE } },
+    rows: [
+      new TableRow({
+        children: [
+          new TableCell({
+            width: { size: 50, type: WidthType.PERCENTAGE },
+            children: [
+              new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: leftTitle, font: "Times New Roman", size: 22, bold: true })] }),
+              new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "(Ký, ghi rõ họ tên)", font: "Times New Roman", size: 20, italics: true })] })
+            ]
+          }),
+          new TableCell({
+            width: { size: 50, type: WidthType.PERCENTAGE },
+            children: [
+              new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: rightTitle, font: "Times New Roman", size: 22, bold: true })] }),
+              new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "(Ký, đóng dấu)", font: "Times New Roman", size: 20, italics: true })] })
+            ]
+          })
+        ]
+      })
+    ]
+  });
+
+  const docChildren = [];
 
   if (groupByClass) {
     const grouped = {};
@@ -496,45 +554,53 @@ export const generateParkingDistributionListWord = async (tickets = [], filterIn
       const clsTickets = grouped[cls];
       const summaryStr = buildVehicleSummaryText(clsTickets);
 
-      bodyElements.push(
+      docChildren.push(
+        ...buildNationalHeader(cIdx > 0),
         new Paragraph({
-          spacing: { before: cIdx === 0 ? 60 : 220, after: 80 },
-          children: [
-            new TextRun({ text: `${cIdx + 1}. LỚP ${cls} `, font: "Times New Roman", size: 24, bold: true, color: "991B1B" }),
-            new TextRun({ text: `(Tổng số: ${clsTickets.length} học sinh/xe)`, font: "Times New Roman", size: 22, bold: true, color: "0F172A" })
-          ]
+          alignment: AlignmentType.CENTER,
+          spacing: { before: 180, after: 50 },
+          children: [new TextRun({ text: `DANH SÁCH PHÁT VÉ XE VÀ TEM DÁN XE HỌC SINH — LỚP ${cls}`, font: "Times New Roman", size: 26, bold: true, color: "991B1B" })]
+        }),
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          spacing: { after: 140 },
+          children: [new TextRun({ text: `Lớp ${cls} — Tổng số: ${clsTickets.length} học sinh/xe (Nhận ${clsTickets.length} vé, ${clsTickets.length} tem)`, font: "Times New Roman", size: 21, italics: true })]
         }),
         buildDistributionTable(clsTickets),
         new Paragraph({
-          spacing: { before: 80, after: 40 },
+          spacing: { before: 90, after: 140 },
           children: [
             new TextRun({ text: `Thống kê loại xe lớp ${cls} (GVCN theo dõi): `, font: "Times New Roman", size: 20, bold: true, color: "0F172A" }),
             new TextRun({ text: summaryStr, font: "Times New Roman", size: 20, bold: true, color: "0369A1" })
           ]
         }),
-        new Paragraph({
-          spacing: { after: 120 },
-          children: [
-            new TextRun({ text: `GVCN lớp ${cls} ký nhận bàn giao vé & tem: .................................................... (Tổng nhận: ${clsTickets.length} vé, ${clsTickets.length} tem)`, font: "Times New Roman", size: 19, italics: true, color: "334155" })
-          ]
-        })
+        buildSignatureBlock(`GVCN LỚP ${cls} KÝ NHẬN`, "XÁC NHẬN CỦA LÃNH ĐẠO NHÀ TRƯỜNG")
       );
     });
   } else {
-    bodyElements.push(
+    docChildren.push(
+      ...buildNationalHeader(false),
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { before: 200, after: 60 },
+        children: [new TextRun({ text: "DANH SÁCH BÀN GIAO, PHÁT VÉ XE VÀ TEM DÁN XE HỌC SINH", font: "Times New Roman", size: 26, bold: true })]
+      }),
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { after: 160 },
+        children: [new TextRun({ text: filterSubtitle, font: "Times New Roman", size: 22, italics: true })]
+      }),
       buildDistributionTable(tickets),
       new Paragraph({
-        spacing: { before: 100, after: 100 },
+        spacing: { before: 100, after: 160 },
         children: [
           new TextRun({ text: `Thống kê tổng hợp loại xe: `, font: "Times New Roman", size: 21, bold: true, color: "0F172A" }),
           new TextRun({ text: buildVehicleSummaryText(tickets), font: "Times New Roman", size: 21, bold: true, color: "0369A1" })
         ]
-      })
+      }),
+      buildSignatureBlock("NGƯỜI LẬP DANH SÁCH", "XÁC NHẬN CỦA LÃNH ĐẠO NHÀ TRƯỜNG")
     );
   }
-
-  const today = new Date();
-  const dateStr = `Đắk Lắk, ngày ${String(today.getDate()).padStart(2, '0')} tháng ${String(today.getMonth() + 1).padStart(2, '0')} năm ${today.getFullYear()}`;
 
   const doc = new Document({
     sections: [
@@ -545,70 +611,7 @@ export const generateParkingDistributionListWord = async (tickets = [], filterIn
             margin: { top: 850, bottom: 850, left: 1020, right: 680 }
           }
         },
-        children: [
-          new Table({
-            width: { size: 100, type: WidthType.PERCENTAGE },
-            borders: { top: { style: BorderStyle.NONE }, bottom: { style: BorderStyle.NONE }, left: { style: BorderStyle.NONE }, right: { style: BorderStyle.NONE }, insideHorizontal: { style: BorderStyle.NONE }, insideVertical: { style: BorderStyle.NONE } },
-            rows: [
-              new TableRow({
-                children: [
-                  new TableCell({
-                    width: { size: 42, type: WidthType.PERCENTAGE },
-                    children: [
-                      new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "SỞ GIÁO DỤC VÀ ĐÀO TẠO ĐẮK LẮK", font: "Times New Roman", size: 22 })] }),
-                      new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "TRƯỜNG THPT CAO BÁ QUÁT", font: "Times New Roman", size: 24, bold: true })] }),
-                      new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "──────────────", font: "Times New Roman", size: 20 })] })
-                    ]
-                  }),
-                  new TableCell({
-                    width: { size: 58, type: WidthType.PERCENTAGE },
-                    children: [
-                      new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM", font: "Times New Roman", size: 24, bold: true })] }),
-                      new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "Độc lập - Tự do - Hạnh phúc", font: "Times New Roman", size: 24, bold: true, underline: {} })] }),
-                      new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 80 }, children: [new TextRun({ text: dateStr, font: "Times New Roman", size: 22, italics: true })] })
-                    ]
-                  })
-                ]
-              })
-            ]
-          }),
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            spacing: { before: 220, after: 60 },
-            children: [new TextRun({ text: "DANH SÁCH BÀN GIAO, PHÁT VÉ XE VÀ TEM DÁN XE HỌC SINH", font: "Times New Roman", size: 28, bold: true })]
-          }),
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            spacing: { after: 180 },
-            children: [new TextRun({ text: filterSubtitle, font: "Times New Roman", size: 23, italics: true })]
-          }),
-          ...bodyElements,
-          new Paragraph({ text: "", spacing: { before: 200 } }),
-          new Table({
-            width: { size: 100, type: WidthType.PERCENTAGE },
-            borders: { top: { style: BorderStyle.NONE }, bottom: { style: BorderStyle.NONE }, left: { style: BorderStyle.NONE }, right: { style: BorderStyle.NONE }, insideHorizontal: { style: BorderStyle.NONE }, insideVertical: { style: BorderStyle.NONE } },
-            rows: [
-              new TableRow({
-                children: [
-                  new TableCell({
-                    width: { size: 50, type: WidthType.PERCENTAGE },
-                    children: [
-                      new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "NGƯỜI LẬP DANH SÁCH", font: "Times New Roman", size: 24, bold: true })] }),
-                      new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "(Ký, ghi rõ họ tên)", font: "Times New Roman", size: 21, italics: true })] })
-                    ]
-                  }),
-                  new TableCell({
-                    width: { size: 50, type: WidthType.PERCENTAGE },
-                    children: [
-                      new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "XÁC NHẬN CỦA LÃNH ĐẠO NHÀ TRƯỜNG", font: "Times New Roman", size: 24, bold: true })] }),
-                      new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "(Ký, đóng dấu)", font: "Times New Roman", size: 21, italics: true })] })
-                    ]
-                  })
-                ]
-              })
-            ]
-          })
-        ]
+        children: docChildren
       }
     ]
   });
