@@ -1186,29 +1186,29 @@ export default function AdminParking() {
                   overflow: 'hidden',
                   breakInside: 'avoid'
                 }}>
-                  {/* COMPACT STICKER HEADER (ĐỘ TƯƠNG PHẢN CAO, KHÔNG BỊ MỜ KHI IN) */}
+                  {/* COMPACT STICKER HEADER (NỀN TRẮNG CHỮ ĐỎ ĐẬM SẮC NÉT) */}
                   <div style={{
-                    backgroundColor: '#065f46',
-                    color: '#ffffff',
+                    backgroundColor: '#ffffff',
+                    color: '#991b1b',
                     padding: '4px 7px',
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
-                    borderBottom: '2px solid #f59e0b',
+                    borderBottom: '2px solid #991b1b',
                     WebkitPrintColorAdjust: 'exact',
                     printColorAdjust: 'exact'
                   }}>
-                    <div style={{ fontSize: '9px', fontWeight: '900', letterSpacing: '0.3px', color: '#ffffff', whiteSpace: 'nowrap' }}>
+                    <div style={{ fontSize: '9.5px', fontWeight: '900', letterSpacing: '0.3px', color: '#991b1b', whiteSpace: 'nowrap' }}>
                       THPT CAO BÁ QUÁT
                     </div>
                     <div style={{
                       backgroundColor: '#ffffff',
-                      color: '#000000',
+                      color: '#991b1b',
                       fontSize: '10px',
                       fontWeight: '900',
                       padding: '0 6px',
                       borderRadius: '3px',
-                      border: '1px solid #0f172a',
+                      border: '1.5px solid #991b1b',
                       lineHeight: '1.35'
                     }}>
                       {ticket.student_class}
