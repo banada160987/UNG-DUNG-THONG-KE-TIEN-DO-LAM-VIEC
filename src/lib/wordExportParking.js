@@ -354,14 +354,20 @@ export const generateParkingWordReport = async (allStudents, parkingData, busDat
 export const generateParkingDistributionListWord = async (tickets = [], filterInfo = {}) => {
   const {
     classFilter = 'ALL',
+    multiClasses = [],
     gradeFilter = 'ALL',
     vehicleFilter = 'ALL',
     statusFilter = 'ALL',
-    packageLabel = 'Tất cả'
+    packageLabel = 'Tất cả',
+    groupByClass = true
   } = filterInfo;
 
   const filterParts = [];
-  if (classFilter && classFilter !== 'ALL') filterParts.push(`Lớp ${classFilter}`);
+  if (Array.isArray(multiClasses) && multiClasses.length > 0) {
+    filterParts.push(`Các lớp: ${multiClasses.join(', ')}`);
+  } else if (classFilter && classFilter !== 'ALL') {
+    filterParts.push(`Lớp ${classFilter}`);
+  }
   if (gradeFilter && gradeFilter !== 'ALL') filterParts.push(gradeFilter);
   if (vehicleFilter && vehicleFilter !== 'ALL') filterParts.push(`Loại xe: ${vehicleFilter}`);
   if (statusFilter && statusFilter !== 'ALL') {
@@ -405,56 +411,127 @@ export const generateParkingDistributionListWord = async (tickets = [], filterIn
     { label: "Ký nhận", width: 8 }
   ];
 
-  const headerRow = new TableRow({
-    tableHeader: true,
-    children: headerCols.map(col => new TableCell({
-      width: { size: col.width, type: WidthType.PERCENTAGE },
-      verticalAlign: VerticalAlign.CENTER,
-      shading: { fill: "E2E8F0" },
-      margins: { top: 70, bottom: 70, left: 45, right: 45 },
-      borders: cellBorder,
-      children: [
-        new Paragraph({
-          alignment: AlignmentType.CENTER,
-          children: [new TextRun({ text: col.label, font: "Times New Roman", size: 20, bold: true, color: "0F172A" })]
-        })
-      ]
-    }))
-  });
-
-  const dataRows = tickets.map((t, idx) => {
-    const cleanColor = (t.vehicle_color || '').replace(/^màu\s+/i, '').trim();
-    const vehicleDesc = `${t.vehicle_type || ''}${cleanColor ? ` (${cleanColor})` : ''}`;
-    const hsdText = `${fmtShort(t.start_date)}–${fmtShort(t.end_date)}`;
-
-    const cells = [
-      { text: String(idx + 1), align: AlignmentType.CENTER, width: 5 },
-      { text: t.ticket_code || '', align: AlignmentType.CENTER, width: 13, bold: true },
-      { text: t.student_name || '', align: AlignmentType.LEFT, width: 20, bold: true },
-      { text: t.student_class || '', align: AlignmentType.CENTER, width: 7, bold: true },
-      { text: t.license_plate || t.ticket_code || '', align: AlignmentType.CENTER, width: 15, bold: true },
-      { text: vehicleDesc, align: AlignmentType.LEFT, width: 14 },
-      { text: hsdText, align: AlignmentType.CENTER, width: 10 },
-      { text: "☐", align: AlignmentType.CENTER, width: 4 },
-      { text: "☐", align: AlignmentType.CENTER, width: 4 },
-      { text: "", align: AlignmentType.CENTER, width: 8 }
-    ];
-
-    return new TableRow({
-      children: cells.map(c => new TableCell({
-        width: { size: c.width, type: WidthType.PERCENTAGE },
+  const buildDistributionTable = (list) => {
+    const headerRow = new TableRow({
+      tableHeader: true,
+      children: headerCols.map(col => new TableCell({
+        width: { size: col.width, type: WidthType.PERCENTAGE },
         verticalAlign: VerticalAlign.CENTER,
-        margins: { top: 60, bottom: 60, left: 45, right: 45 },
+        shading: { fill: "E2E8F0" },
+        margins: { top: 70, bottom: 70, left: 45, right: 45 },
         borders: cellBorder,
         children: [
           new Paragraph({
-            alignment: c.align,
-            children: [new TextRun({ text: c.text, font: "Times New Roman", size: 19, bold: Boolean(c.bold), color: "000000" })]
+            alignment: AlignmentType.CENTER,
+            children: [new TextRun({ text: col.label, font: "Times New Roman", size: 20, bold: true, color: "0F172A" })]
           })
         ]
       }))
     });
-  });
+
+    const dataRows = list.map((t, idx) => {
+      const cleanColor = (t.vehicle_color || '').replace(/^màu\s+/i, '').trim();
+      const vehicleDesc = `${t.vehicle_type || ''}${cleanColor ? ` (${cleanColor})` : ''}`;
+      const hsdText = `${fmtShort(t.start_date)}–${fmtShort(t.end_date)}`;
+
+      const cells = [
+        { text: String(idx + 1), align: AlignmentType.CENTER, width: 5 },
+        { text: t.ticket_code || '', align: AlignmentType.CENTER, width: 13, bold: true },
+        { text: t.student_name || '', align: AlignmentType.LEFT, width: 20, bold: true },
+        { text: t.student_class || '', align: AlignmentType.CENTER, width: 7, bold: true },
+        { text: t.license_plate || t.ticket_code || '', align: AlignmentType.CENTER, width: 15, bold: true },
+        { text: vehicleDesc, align: AlignmentType.LEFT, width: 14 },
+        { text: hsdText, align: AlignmentType.CENTER, width: 10 },
+        { text: "☐", align: AlignmentType.CENTER, width: 4 },
+        { text: "☐", align: AlignmentType.CENTER, width: 4 },
+        { text: "", align: AlignmentType.CENTER, width: 8 }
+      ];
+
+      return new TableRow({
+        children: cells.map(c => new TableCell({
+          width: { size: c.width, type: WidthType.PERCENTAGE },
+          verticalAlign: VerticalAlign.CENTER,
+          margins: { top: 60, bottom: 60, left: 45, right: 45 },
+          borders: cellBorder,
+          children: [
+            new Paragraph({
+              alignment: c.align,
+              children: [new TextRun({ text: c.text, font: "Times New Roman", size: 19, bold: Boolean(c.bold), color: "000000" })]
+            })
+          ]
+        }))
+      });
+    });
+
+    return new Table({
+      width: { size: 100, type: WidthType.PERCENTAGE },
+      rows: [headerRow, ...dataRows]
+    });
+  };
+
+  const buildVehicleSummaryText = (list) => {
+    const counts = {};
+    list.forEach(item => {
+      const vType = String(item.vehicle_type || 'Khác').trim() || 'Khác';
+      counts[vType] = (counts[vType] || 0) + 1;
+    });
+    return Object.entries(counts)
+      .sort((a, b) => b[1] - a[1])
+      .map(([k, v]) => `${k}: ${v} xe`)
+      .join('  |  ');
+  };
+
+  const bodyElements = [];
+
+  if (groupByClass) {
+    const grouped = {};
+    tickets.forEach(t => {
+      const cls = String(t.student_class || 'Chưa xếp lớp').trim();
+      if (!grouped[cls]) grouped[cls] = [];
+      grouped[cls].push(t);
+    });
+    const sortedClasses = Object.keys(grouped).sort((a, b) => a.localeCompare(b, 'vi', { numeric: true }));
+
+    sortedClasses.forEach((cls, cIdx) => {
+      const clsTickets = grouped[cls];
+      const summaryStr = buildVehicleSummaryText(clsTickets);
+
+      bodyElements.push(
+        new Paragraph({
+          spacing: { before: cIdx === 0 ? 60 : 220, after: 80 },
+          children: [
+            new TextRun({ text: `${cIdx + 1}. LỚP ${cls} `, font: "Times New Roman", size: 24, bold: true, color: "991B1B" }),
+            new TextRun({ text: `(Tổng số: ${clsTickets.length} học sinh/xe)`, font: "Times New Roman", size: 22, bold: true, color: "0F172A" })
+          ]
+        }),
+        buildDistributionTable(clsTickets),
+        new Paragraph({
+          spacing: { before: 80, after: 40 },
+          children: [
+            new TextRun({ text: `Thống kê loại xe lớp ${cls} (GVCN theo dõi): `, font: "Times New Roman", size: 20, bold: true, color: "0F172A" }),
+            new TextRun({ text: summaryStr, font: "Times New Roman", size: 20, bold: true, color: "0369A1" })
+          ]
+        }),
+        new Paragraph({
+          spacing: { after: 120 },
+          children: [
+            new TextRun({ text: `GVCN lớp ${cls} ký nhận bàn giao vé & tem: .................................................... (Tổng nhận: ${clsTickets.length} vé, ${clsTickets.length} tem)`, font: "Times New Roman", size: 19, italics: true, color: "334155" })
+          ]
+        })
+      );
+    });
+  } else {
+    bodyElements.push(
+      buildDistributionTable(tickets),
+      new Paragraph({
+        spacing: { before: 100, after: 100 },
+        children: [
+          new TextRun({ text: `Thống kê tổng hợp loại xe: `, font: "Times New Roman", size: 21, bold: true, color: "0F172A" }),
+          new TextRun({ text: buildVehicleSummaryText(tickets), font: "Times New Roman", size: 21, bold: true, color: "0369A1" })
+        ]
+      })
+    );
+  }
 
   const today = new Date();
   const dateStr = `Đắk Lắk, ngày ${String(today.getDate()).padStart(2, '0')} tháng ${String(today.getMonth() + 1).padStart(2, '0')} năm ${today.getFullYear()}`;
@@ -505,10 +582,7 @@ export const generateParkingDistributionListWord = async (tickets = [], filterIn
             spacing: { after: 180 },
             children: [new TextRun({ text: filterSubtitle, font: "Times New Roman", size: 23, italics: true })]
           }),
-          new Table({
-            width: { size: 100, type: WidthType.PERCENTAGE },
-            rows: [headerRow, ...dataRows]
-          }),
+          ...bodyElements,
           new Paragraph({ text: "", spacing: { before: 200 } }),
           new Table({
             width: { size: 100, type: WidthType.PERCENTAGE },
@@ -539,7 +613,9 @@ export const generateParkingDistributionListWord = async (tickets = [], filterIn
     ]
   });
 
-  const safeClass = classFilter && classFilter !== 'ALL' ? classFilter.replace(/[^a-zA-Z0-9_-]/g, '') : 'TatCa';
+  const safeClass = (Array.isArray(multiClasses) && multiClasses.length > 0)
+    ? `Gop_${multiClasses.length}_Lop`
+    : (classFilter && classFilter !== 'ALL' ? classFilter.replace(/[^a-zA-Z0-9_-]/g, '') : 'Gop_Cac_Lop');
   const blob = await Packer.toBlob(doc);
   const url = window.URL.createObjectURL(blob);
   const link = document.createElement("a");

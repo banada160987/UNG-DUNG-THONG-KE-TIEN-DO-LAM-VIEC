@@ -210,6 +210,9 @@ export default function AdminParking() {
   const [selectedStatus, setSelectedStatus] = useState('active');
   const [selectedVehicleType, setSelectedVehicleType] = useState('ALL');
   const [selectedClassFilter, setSelectedClassFilter] = useState('ALL');
+  const [selectedMultiClasses, setSelectedMultiClasses] = useState([]);
+  const [showMultiClassPicker, setShowMultiClassPicker] = useState(false);
+  const [wordGroupByClass, setWordGroupByClass] = useState(true);
   const [selectedTicketsToPrint, setSelectedTicketsToPrint] = useState([]);
   const [printMode, setPrintMode] = useState('card'); // 'card' | 'sticker'
 
@@ -448,7 +451,9 @@ export default function AdminParking() {
     const matchStatus = selectedStatus === 'ALL' ? item.status !== 'archived' : computedStatus === selectedStatus;
 
     const matchVehicle = selectedVehicleType === 'ALL' || item.vehicle_type === selectedVehicleType;
-    const matchClass = selectedClassFilter === 'ALL' || item.student_class === selectedClassFilter;
+    const matchClass = selectedMultiClasses.length > 0
+      ? selectedMultiClasses.includes(item.student_class)
+      : (selectedClassFilter === 'ALL' || item.student_class === selectedClassFilter);
 
     return matchSearch && matchGrade && matchPkg && matchStatus && matchVehicle && matchClass;
   });
@@ -818,10 +823,12 @@ export default function AdminParking() {
       const selectedPkgObj = packages.find(p => (p.package_key || p.id) === selectedPackage);
       await generateParkingDistributionListWord(targetList, {
         classFilter: selectedClassFilter,
+        multiClasses: selectedMultiClasses,
         gradeFilter: selectedGrade,
         vehicleFilter: selectedVehicleType,
         statusFilter: selectedStatus,
-        packageLabel: selectedPackage === 'ALL' ? 'Tất cả' : (selectedPkgObj?.title || selectedPackage)
+        packageLabel: selectedPackage === 'ALL' ? 'Tất cả' : (selectedPkgObj?.title || selectedPackage),
+        groupByClass: wordGroupByClass
       });
     } catch (err) {
       console.error(err);
@@ -1622,12 +1629,29 @@ export default function AdminParking() {
               />
             </div>
 
-            <select value={selectedClassFilter} onChange={e => setSelectedClassFilter(e.target.value)} style={styles.filterSelect}>
+            <select value={selectedClassFilter} onChange={e => { setSelectedClassFilter(e.target.value); setSelectedMultiClasses([]); }} style={styles.filterSelect}>
               <option value="ALL">Tất cả Lớp</option>
               {uniqueClasses.map(c => (
                 <option key={c} value={c}>Lớp {c}</option>
               ))}
             </select>
+
+            <button
+              type="button"
+              onClick={() => setShowMultiClassPicker(prev => !prev)}
+              style={{
+                padding: '8px 12px',
+                borderRadius: '8px',
+                border: selectedMultiClasses.length > 0 ? '1.5px solid #1d4ed8' : '1px solid #cbd5e1',
+                backgroundColor: selectedMultiClasses.length > 0 ? '#eff6ff' : '#ffffff',
+                color: selectedMultiClasses.length > 0 ? '#1d4ed8' : '#334155',
+                fontWeight: 'bold',
+                fontSize: '13px',
+                cursor: 'pointer'
+              }}
+            >
+              {selectedMultiClasses.length > 0 ? `Đã chọn ${selectedMultiClasses.length} lớp ▾` : 'Gộp nhiều lớp ▾'}
+            </button>
 
             <select value={selectedGrade} onChange={e => setSelectedGrade(e.target.value)} style={styles.filterSelect}>
               <option value="ALL">Tất cả Khối lớp</option>
@@ -1667,6 +1691,15 @@ export default function AdminParking() {
             <button type="button" onClick={() => handlePrintBulk('sticker')} style={{ padding: '8px 16px', borderRadius: '8px', border: 'none', backgroundColor: '#0f766e', color: 'white', fontWeight: 'bold', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
               <Tag size={16} /> In Nhãn Dán Xe ({selectedTicketIds.length > 0 ? selectedTicketIds.length : filteredList.length})
             </button>
+            <select
+              value={wordGroupByClass ? 'by_class' : 'single'}
+              onChange={e => setWordGroupByClass(e.target.value === 'by_class')}
+              style={styles.filterSelect}
+              title="Kiểu xuất danh sách Word"
+            >
+              <option value="by_class">DS Word: Tách từng Lớp + TK loại xe</option>
+              <option value="single">DS Word: Gộp chung 1 bảng</option>
+            </select>
             <button type="button" onClick={handleExportDistributionWord} style={{ padding: '8px 16px', borderRadius: '8px', border: 'none', backgroundColor: '#1d4ed8', color: 'white', fontWeight: 'bold', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
               <Download size={16} /> In DS Phát Vé/Tem (Word) ({selectedTicketIds.length > 0 ? selectedTicketIds.length : filteredList.length})
             </button>
@@ -1674,6 +1707,80 @@ export default function AdminParking() {
               <Archive size={16} /> Chốt sổ (Lưu trữ vé cũ)
             </button>
           </div>
+
+          {showMultiClassPicker && (
+            <div className="no-print" style={{
+              marginBottom: '1rem',
+              padding: '12px 16px',
+              borderRadius: '10px',
+              backgroundColor: '#f8fafc',
+              border: '1.5px solid #bfdbfe'
+            }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
+                <span style={{ fontSize: '13px', fontWeight: 'bold', color: '#1e3a8a' }}>
+                  Chọn các lớp muốn gộp chung vào 1 danh sách (để trống = dùng bộ lọc Lớp ở trên):
+                </span>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedMultiClasses([...uniqueClasses])}
+                    style={{ padding: '4px 10px', borderRadius: '6px', border: '1px solid #93c5fd', backgroundColor: '#eff6ff', color: '#1d4ed8', fontSize: '12px', fontWeight: 'bold', cursor: 'pointer' }}
+                  >
+                    Chọn tất cả
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedMultiClasses([])}
+                    style={{ padding: '4px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', backgroundColor: '#ffffff', color: '#475569', fontSize: '12px', fontWeight: 'bold', cursor: 'pointer' }}
+                  >
+                    Xóa chọn
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowMultiClassPicker(false)}
+                    style={{ padding: '4px 10px', borderRadius: '6px', border: 'none', backgroundColor: '#1d4ed8', color: '#ffffff', fontSize: '12px', fontWeight: 'bold', cursor: 'pointer' }}
+                  >
+                    Xong
+                  </button>
+                </div>
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                {uniqueClasses.map(c => {
+                  const checked = selectedMultiClasses.includes(c);
+                  return (
+                    <label
+                      key={c}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '5px',
+                        padding: '4px 10px',
+                        borderRadius: '6px',
+                        border: checked ? '1.5px solid #1d4ed8' : '1px solid #cbd5e1',
+                        backgroundColor: checked ? '#dbeafe' : '#ffffff',
+                        color: checked ? '#1e3a8a' : '#334155',
+                        fontSize: '12.5px',
+                        fontWeight: 'bold',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => {
+                          setSelectedClassFilter('ALL');
+                          setSelectedMultiClasses(prev =>
+                            prev.includes(c) ? prev.filter(x => x !== c) : [...prev, c]
+                          );
+                        }}
+                      />
+                      {c}
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {selectedTicketIds.length > 0 && (
             <div className="no-print" style={{
