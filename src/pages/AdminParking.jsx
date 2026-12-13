@@ -4,7 +4,7 @@ import { supabase, supabaseAdmin, DualSupabaseService, logActivity } from '../li
 import { Bike, Search, Printer, Download, Plus, CheckCircle2, AlertCircle, Clock, Trash2, Edit3, Eye, QrCode, Settings, ShieldCheck, Lock, Unlock, AlertTriangle, RefreshCw, Save, BarChart, Archive, Tag } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import * as XLSX from 'xlsx';
-import { generateParkingWordReport } from '../lib/wordExportParking';
+import { generateParkingWordReport, generateParkingDistributionListWord } from '../lib/wordExportParking';
 
 const DEFAULT_PARKING_LIST = [
   { id: '1', ticket_code: 'PARK-11A01-001', student_name: 'Nguyễn Văn An', student_code: 'HS11A01-01', student_class: '11A01', grade_level: 'Khối 11', license_plate: '29B1-567.89', vehicle_type: 'Xe máy điện', vehicle_color: 'Đen nhám', package_type: 'term', start_date: '2026-09-01', end_date: '2027-01-15', fee_amount: 200000, status: 'active' },
@@ -804,6 +804,31 @@ export default function AdminParking() {
     }
   };
 
+  const handleExportDistributionWord = async () => {
+    const targetList = selectedTicketIds.length > 0
+      ? filteredList.filter(i => selectedTicketIds.includes(i.id))
+      : filteredList;
+
+    if (targetList.length === 0) {
+      alert("Không có dữ liệu phù hợp bộ lọc để xuất danh sách!");
+      return;
+    }
+
+    try {
+      const selectedPkgObj = packages.find(p => (p.package_key || p.id) === selectedPackage);
+      await generateParkingDistributionListWord(targetList, {
+        classFilter: selectedClassFilter,
+        gradeFilter: selectedGrade,
+        vehicleFilter: selectedVehicleType,
+        statusFilter: selectedStatus,
+        packageLabel: selectedPackage === 'ALL' ? 'Tất cả' : (selectedPkgObj?.title || selectedPackage)
+      });
+    } catch (err) {
+      console.error(err);
+      alert("Có lỗi khi xuất danh sách Word: " + err.message);
+    }
+  };
+
   const handleDeleteItem = async (item) => {
     if (!window.confirm("Bạn có chắc chắn muốn xóa lượt đăng ký xe này?")) return;
     try {
@@ -1130,7 +1155,7 @@ export default function AdminParking() {
           }
           .print-sticker-grid {
             display: grid !important;
-            grid-template-columns: repeat(3, 1fr) !important;
+            grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
             gap: 6px !important;
           }
           .print-ticket-card-item {
@@ -1146,80 +1171,101 @@ export default function AdminParking() {
       {selectedTicketsToPrint && selectedTicketsToPrint.length > 0 && (
         <div style={{ display: 'none' }} className="printable-card">
           {printMode === 'sticker' ? (
-            <div className="print-sticker-grid" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', padding: '2px' }}>
-              {selectedTicketsToPrint.map((ticket, idx) => (
+            <div className="print-sticker-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '6px', padding: '2px' }}>
+              {selectedTicketsToPrint.map((ticket, idx) => {
+                const cleanColor = (ticket.vehicle_color || '').replace(/^màu\s+/i, '').trim();
+                const isTempCode = String(ticket.license_plate || '').toUpperCase().startsWith('TEM-');
+                return (
                 <div key={idx} className="print-ticket-card-item" style={{
                   width: '100%',
-                  maxWidth: '245px',
-                  border: '2px solid #0f766e',
-                  borderRadius: '8px',
+                  minWidth: 0,
+                  border: '1.5px solid #0f172a',
+                  borderRadius: '7px',
                   backgroundColor: '#ffffff',
                   boxSizing: 'border-box',
                   overflow: 'hidden',
                   breakInside: 'avoid'
                 }}>
-                  {/* COMPACT STICKER HEADER */}
+                  {/* COMPACT STICKER HEADER (ĐỘ TƯƠNG PHẢN CAO, KHÔNG BỊ MỜ KHI IN) */}
                   <div style={{
-                    backgroundColor: '#0f766e',
+                    backgroundColor: '#065f46',
                     color: '#ffffff',
-                    padding: '4px 8px',
+                    padding: '4px 7px',
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
-                    borderBottom: '2px solid #f59e0b'
+                    borderBottom: '2px solid #f59e0b',
+                    WebkitPrintColorAdjust: 'exact',
+                    printColorAdjust: 'exact'
                   }}>
-                    <div style={{ fontSize: '9.5px', fontWeight: '900', letterSpacing: '0.4px' }}>
+                    <div style={{ fontSize: '9px', fontWeight: '900', letterSpacing: '0.3px', color: '#ffffff', whiteSpace: 'nowrap' }}>
                       THPT CAO BÁ QUÁT
                     </div>
                     <div style={{
-                      backgroundColor: '#fef08a',
-                      color: '#0f172a',
-                      fontSize: '10.5px',
+                      backgroundColor: '#ffffff',
+                      color: '#000000',
+                      fontSize: '10px',
                       fontWeight: '900',
-                      padding: '1px 6px',
-                      borderRadius: '4px'
+                      padding: '0 6px',
+                      borderRadius: '3px',
+                      border: '1px solid #0f172a',
+                      lineHeight: '1.35'
                     }}>
                       {ticket.student_class}
                     </div>
                   </div>
 
                   {/* COMPACT STICKER BODY */}
-                  <div style={{ padding: '6px 8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+                  <div style={{ padding: '6px 7px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', minWidth: 0 }}>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{
                         display: 'inline-block',
+                        maxWidth: '100%',
                         padding: '1px 6px',
-                        border: '1.5px solid #0f172a',
+                        border: '1.5px solid #000000',
                         borderRadius: '4px',
                         backgroundColor: '#ffffff',
-                        color: '#be123c',
+                        color: isTempCode ? '#0f172a' : '#991b1b',
                         fontWeight: '900',
-                        fontSize: '12.5px',
-                        letterSpacing: '0.5px',
-                        marginBottom: '3px'
+                        fontSize: isTempCode ? '10px' : '11.5px',
+                        letterSpacing: '0.3px',
+                        lineHeight: '1.25',
+                        marginBottom: '3px',
+                        wordBreak: 'break-word'
                       }}>
                         {ticket.license_plate}
                       </div>
-                      <div style={{ fontSize: '11px', fontWeight: '800', color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <div style={{ fontSize: '10.5px', fontWeight: '900', color: '#000000', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {ticket.student_name}
                       </div>
-                      <div style={{ fontSize: '9.5px', color: '#334155', marginTop: '1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {ticket.vehicle_type}{ticket.vehicle_color ? ` • ${ticket.vehicle_color}` : ''}
+                      <div style={{ fontSize: '9px', fontWeight: '700', color: '#0f172a', marginTop: '1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {ticket.vehicle_type}{cleanColor ? ` • ${cleanColor}` : ''}
                       </div>
-                      <div style={{ fontSize: '9px', color: '#0f766e', fontWeight: 'bold', marginTop: '2px' }}>
+                      <div style={{ fontSize: '8.5px', color: '#000000', fontWeight: '800', marginTop: '2px' }}>
                         HSD: {ticket.end_date} ({ticket.package_type === 'year' ? 'Năm' : ticket.package_type === 'term' ? 'HK' : ticket.package_type === 'quarter' ? 'Quý' : 'Tháng'})
                       </div>
                     </div>
 
-                    <div style={{ textAlign: 'center', flexShrink: 0 }}>
-                      <QRCodeSVG value={ticket.ticket_code || ticket.license_plate || 'CBQ'} size={44} level="M" />
-                      <div style={{ fontSize: '7.5px', fontWeight: 'bold', color: '#475569', marginTop: '1px', maxWidth: '52px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flexShrink: 0, width: '58px' }}>
+                      <QRCodeSVG value={ticket.ticket_code || ticket.license_plate || 'CBQ'} size={42} level="M" fgColor="#000000" bgColor="#ffffff" />
+                      <div style={{
+                        fontSize: '6px',
+                        fontWeight: '800',
+                        color: '#000000',
+                        marginTop: '2px',
+                        width: '100%',
+                        textAlign: 'center',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap'
+                      }}>
                         {ticket.ticket_code}
                       </div>
                     </div>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           ) : (
             <div className="print-ticket-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '6px', padding: '2px' }}>
@@ -1620,6 +1666,9 @@ export default function AdminParking() {
             </button>
             <button type="button" onClick={() => handlePrintBulk('sticker')} style={{ padding: '8px 16px', borderRadius: '8px', border: 'none', backgroundColor: '#0f766e', color: 'white', fontWeight: 'bold', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
               <Tag size={16} /> In Nhãn Dán Xe ({selectedTicketIds.length > 0 ? selectedTicketIds.length : filteredList.length})
+            </button>
+            <button type="button" onClick={handleExportDistributionWord} style={{ padding: '8px 16px', borderRadius: '8px', border: 'none', backgroundColor: '#1d4ed8', color: 'white', fontWeight: 'bold', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <Download size={16} /> In DS Phát Vé/Tem (Word) ({selectedTicketIds.length > 0 ? selectedTicketIds.length : filteredList.length})
             </button>
             <button onClick={handleArchiveExpired} style={{ padding: '8px 16px', borderRadius: '8px', border: '1px solid #eab308', backgroundColor: '#fef08a', color: '#854d0e', fontWeight: 'bold', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
               <Archive size={16} /> Chốt sổ (Lưu trữ vé cũ)
