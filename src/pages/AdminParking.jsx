@@ -213,6 +213,16 @@ export default function AdminParking() {
   const [selectedMultiClasses, setSelectedMultiClasses] = useState([]);
   const [showMultiClassPicker, setShowMultiClassPicker] = useState(false);
   const [wordGroupByClass, setWordGroupByClass] = useState(true);
+  const [selectedPrintFilter, setSelectedPrintFilter] = useState('ALL'); // 'ALL' | 'unprinted' | 'printed'
+  const [registeredFromDate, setRegisteredFromDate] = useState('');
+  const [printState, setPrintState] = useState(() => {
+    try {
+      const saved = localStorage.getItem('cbq_parking_print_state');
+      return saved ? JSON.parse(saved) : { cutoffIso: '', printedIds: [] };
+    } catch {
+      return { cutoffIso: '', printedIds: [] };
+    }
+  });
   const [selectedTicketsToPrint, setSelectedTicketsToPrint] = useState([]);
   const [printMode, setPrintMode] = useState('card'); // 'card' | 'sticker'
 
@@ -290,10 +300,27 @@ export default function AdminParking() {
         return { data: allRows, error: null };
       };
 
-      const [parkingRes, pkgRes] = await Promise.all([
+      const [parkingRes, pkgRes, printLogRes] = await Promise.all([
         fetchAllParking(),
-        supabase.from('cbq_parking_packages').select('*').order('sort_order', { ascending: true })
+        supabase.from('cbq_parking_packages').select('*').order('sort_order', { ascending: true }),
+        supabase
+          .from('cbq_audit_logs')
+          .select('details, created_at')
+          .eq('entity_type', 'parking_print_state')
+          .eq('entity_id', 'GLOBAL_PRINT_STATE')
+          .order('created_at', { ascending: false })
+          .limit(1)
       ]);
+
+      if (!printLogRes.error && printLogRes.data && printLogRes.data.length > 0) {
+        try {
+          const remoteState = JSON.parse(printLogRes.data[0].details || '{}');
+          if (remoteState && (remoteState.cutoffIso || Array.isArray(remoteState.printedIds))) {
+            setPrintState(remoteState);
+            localStorage.setItem('cbq_parking_print_state', JSON.stringify(remoteState));
+          }
+        } catch (e) {}
+      }
 
       if (!parkingRes.error && parkingRes.data && parkingRes.data.length > 0) {
         setParkingList(parkingRes.data);
@@ -433,6 +460,95 @@ export default function AdminParking() {
   const uniqueClasses = Array.from(new Set(parkingList.map(i => i.student_class).filter(Boolean))).sort();
   const uniqueVehicleTypes = Array.from(new Set(parkingList.map(i => i.vehicle_type).filter(Boolean))).sort();
 
+  const isTicketPrinted = (item) => {
+    if (!item) return false;
+    const printedSet = new Set((printState?.printedIds || []).map(String));
+    if (printedSet.has(String(item.id)) || (item.ticket_code && printedSet.has(String(item.ticket_code)))) {
+      return true;
+    }
+    if (printState?.cutoffIso && item.created_at) {
+      return new Date(item.created_at).getTime() <= new Date(printState.cutoffIso).getTime();
+    }
+    return false;
+  };
+
+  const persistPrintState = async (nextState) => {
+    setPrintState(nextState);
+    try {
+      localStorage.setItem('cbq_parking_print_state', JSON.stringify(nextState));
+    } catch (e) {}
+    try {
+      await logActivity('parking_print_state', 'GLOBAL_PRINT_STATE', 'BATCH', 'PRINT_STATE', 'admin', JSON.stringify(nextState));
+    } catch (e) {}
+  };
+
+  const handleMarkFilteredAsPrinted = async () => {
+    const targetList = selectedTicketIds.length > 0
+      ? filteredList.filter(i => selectedTicketIds.includes(i.id))
+      : filteredList;
+
+    if (targetList.length === 0) {
+      alert("Không có vé nào trong danh sách hiện tại để đánh dấu.");
+      return;
+    }
+
+    const isMarkingAllActive = selectedTicketIds.length === 0
+      && selectedClassFilter === 'ALL'
+      && selectedMultiClasses.length === 0
+      && selectedGrade === 'ALL'
+      && selectedVehicleType === 'ALL'
+      && selectedPrintFilter === 'ALL'
+      && !registeredFromDate
+      && !searchTerm;
+
+    if (!window.confirm(`Xác nhận đánh dấu ${targetList.length} vé hiện tại là ĐÃ IN? Các em đăng ký mới sau thời điểm này sẽ tự động được gắn nhãn "Bổ sung / Chưa in".`)) {
+      return;
+    }
+
+    if (isMarkingAllActive) {
+      const nextState = {
+        cutoffIso: new Date().toISOString(),
+        printedIds: []
+      };
+      await persistPrintState(nextState);
+    } else {
+      const mergedIds = Array.from(new Set([
+        ...(printState?.printedIds || []).map(String),
+        ...targetList.map(i => String(i.id)),
+        ...targetList.map(i => i.ticket_code).filter(Boolean).map(String)
+      ]));
+      await persistPrintState({
+        cutoffIso: printState?.cutoffIso || '',
+        printedIds: mergedIds
+      });
+    }
+    alert(`Đã chốt ${targetList.length} vé sang trạng thái ĐÃ IN!`);
+  };
+
+  const handleToggleSinglePrinted = async (item) => {
+    const currentlyPrinted = isTicketPrinted(item);
+    const currentIds = new Set((printState?.printedIds || []).map(String));
+    if (currentlyPrinted) {
+      currentIds.delete(String(item.id));
+      if (item.ticket_code) currentIds.delete(String(item.ticket_code));
+      if (printState?.cutoffIso && item.created_at && new Date(item.created_at).getTime() <= new Date(printState.cutoffIso).getTime()) {
+        if (!window.confirm(`Vé ${item.ticket_code} nằm trong đợt đã chốt trước đây. Bạn muốn bỏ chốt mốc cũ để đưa riêng vé này về "Chưa in"?`)) {
+          return;
+        }
+        const allOtherIds = activeList
+          .filter(x => x.id !== item.id && isTicketPrinted(x))
+          .map(x => String(x.id));
+        await persistPrintState({ cutoffIso: '', printedIds: allOtherIds });
+        return;
+      }
+      await persistPrintState({ cutoffIso: printState?.cutoffIso || '', printedIds: Array.from(currentIds) });
+    } else {
+      currentIds.add(String(item.id));
+      if (item.ticket_code) currentIds.add(String(item.ticket_code));
+      await persistPrintState({ cutoffIso: printState?.cutoffIso || '', printedIds: Array.from(currentIds) });
+    }
+  };
+
   const filteredList = parkingList.filter(item => {
     const matchSearch = !searchTerm || 
       item.student_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -455,7 +571,14 @@ export default function AdminParking() {
       ? selectedMultiClasses.includes(item.student_class)
       : (selectedClassFilter === 'ALL' || item.student_class === selectedClassFilter);
 
-    return matchSearch && matchGrade && matchPkg && matchStatus && matchVehicle && matchClass;
+    const printed = isTicketPrinted(item);
+    const matchPrint = selectedPrintFilter === 'ALL'
+      || (selectedPrintFilter === 'unprinted' && !printed)
+      || (selectedPrintFilter === 'printed' && printed);
+
+    const matchFromDate = !registeredFromDate || (item.created_at && item.created_at.slice(0, 10) >= registeredFromDate);
+
+    return matchSearch && matchGrade && matchPkg && matchStatus && matchVehicle && matchClass && matchPrint && matchFromDate;
   });
 
   // Calculate Statistics
@@ -1682,6 +1805,35 @@ export default function AdminParking() {
               ))}
             </select>
 
+            <select
+              value={selectedPrintFilter}
+              onChange={e => setSelectedPrintFilter(e.target.value)}
+              style={{
+                ...styles.filterSelect,
+                borderColor: selectedPrintFilter === 'unprinted' ? '#ea580c' : '#cbd5e1',
+                backgroundColor: selectedPrintFilter === 'unprinted' ? '#fff7ed' : '#ffffff',
+                color: selectedPrintFilter === 'unprinted' ? '#c2410c' : '#1e293b',
+                fontWeight: 'bold'
+              }}
+            >
+              <option value="ALL">Tất cả Trạng thái In</option>
+              <option value="unprinted">🆕 Chưa in / Bổ sung ({activeList.filter(i => !isTicketPrinted(i)).length})</option>
+              <option value="printed">✅ Đã in vé/tem ({activeList.filter(i => isTicketPrinted(i)).length})</option>
+            </select>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', backgroundColor: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '4px 8px' }} title="Lọc học sinh đăng ký bổ sung từ ngày">
+              <span style={{ fontSize: '12px', color: '#475569', fontWeight: 'bold', whiteSpace: 'nowrap' }}>ĐK từ:</span>
+              <input
+                type="date"
+                value={registeredFromDate}
+                onChange={e => setRegisteredFromDate(e.target.value)}
+                style={{ border: 'none', outline: 'none', fontSize: '12.5px', color: '#0f172a', background: 'transparent' }}
+              />
+              {registeredFromDate && (
+                <button type="button" onClick={() => setRegisteredFromDate('')} style={{ border: 'none', background: 'transparent', color: '#ef4444', cursor: 'pointer', fontWeight: 'bold', fontSize: '12px', padding: '0 2px' }} title="Xóa lọc ngày">✕</button>
+              )}
+            </div>
+
             <button type="button" onClick={handleOpenBulkUpdate} style={{ padding: '8px 16px', borderRadius: '8px', border: 'none', backgroundColor: '#7c3aed', color: 'white', fontWeight: 'bold', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
               <RefreshCw size={16} /> Cập Nhật Hàng Loạt ({selectedTicketIds.length > 0 ? selectedTicketIds.length : filteredList.length})
             </button>
@@ -1702,6 +1854,9 @@ export default function AdminParking() {
             </select>
             <button type="button" onClick={handleExportDistributionWord} style={{ padding: '8px 16px', borderRadius: '8px', border: 'none', backgroundColor: '#1d4ed8', color: 'white', fontWeight: 'bold', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
               <Download size={16} /> In DS Phát Vé/Tem (Word) ({selectedTicketIds.length > 0 ? selectedTicketIds.length : filteredList.length})
+            </button>
+            <button type="button" onClick={handleMarkFilteredAsPrinted} style={{ padding: '8px 16px', borderRadius: '8px', border: '1px solid #16a34a', backgroundColor: '#dcfce7', color: '#15803d', fontWeight: 'bold', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }} title="Đánh dấu các vé đang lọc/chọn là Đã in để tách riêng đợt bổ sung sau này">
+              <CheckCircle2 size={16} /> Chốt Đã In ({selectedTicketIds.length > 0 ? selectedTicketIds.length : filteredList.length})
             </button>
             <button onClick={handleArchiveExpired} style={{ padding: '8px 16px', borderRadius: '8px', border: '1px solid #eab308', backgroundColor: '#fef08a', color: '#854d0e', fontWeight: 'bold', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
               <Archive size={16} /> Chốt sổ (Lưu trữ vé cũ)
@@ -1859,7 +2014,33 @@ export default function AdminParking() {
                             style={{ cursor: 'pointer', width: '15px', height: '15px' }}
                           />
                         </td>
-                        <td style={{ padding: '10px', fontWeight: 'bold', color: '#0284c7' }}>{item.ticket_code}</td>
+                        <td style={{ padding: '10px' }}>
+                          <div style={{ fontWeight: 'bold', color: '#0284c7' }}>{item.ticket_code}</div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginTop: '3px', flexWrap: 'wrap' }}>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleSinglePrinted(item)}
+                              title="Bấm để chuyển đổi trạng thái Đã in / Chưa in (Bổ sung)"
+                              style={{
+                                border: isTicketPrinted(item) ? '1px solid #86efac' : '1px solid #fdba74',
+                                backgroundColor: isTicketPrinted(item) ? '#dcfce7' : '#ffedd5',
+                                color: isTicketPrinted(item) ? '#15803d' : '#c2410c',
+                                borderRadius: '4px',
+                                padding: '1px 5px',
+                                fontSize: '10.5px',
+                                fontWeight: 'bold',
+                                cursor: 'pointer'
+                              }}
+                            >
+                              {isTicketPrinted(item) ? '✅ Đã in' : '🆕 Bổ sung'}
+                            </button>
+                            {item.created_at && (
+                              <span style={{ fontSize: '10.5px', color: '#64748b' }}>
+                                {new Date(item.created_at).toLocaleDateString('vi-VN')}
+                              </span>
+                            )}
+                          </div>
+                        </td>
                         <td style={{ padding: '10px', fontWeight: 'bold', color: '#1e293b' }}>{item.student_name}</td>
                         <td style={{ padding: '10px', fontWeight: 'bold', color: '#be123c' }}>{item.student_class}</td>
                         <td style={{ padding: '10px' }}>
