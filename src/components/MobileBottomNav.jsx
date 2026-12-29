@@ -115,6 +115,7 @@ export default function MobileBottomNav() {
     { title: '🎙️ Thư Ký AI: Ghi Âm & Biên Bản Họp', path: '/bien-ban-hop-ai', icon: '🎙️', desc: 'Bóc băng âm thanh & xuất file Word chuẩn NĐ 30' },
     { title: '📑 Studio Nghị Định 30 (Latendoc)', path: '/can-chinh-nghi-dinh-30', icon: '📑', desc: 'Thư viện mẫu A4, bóc ảnh sang Word OCR chuẩn NĐ 30' },
     { title: 'Cổng Dịch Vụ Công 4.0', path: '/dich-vu-cong', icon: '🏛️', desc: 'Xin giấy xác nhận học sinh, nghỉ phép, sao y học bạ' },
+    { title: '🧪 Phòng Thí Nghiệm Hóa Học Ảo', path: '/phong-thi-nghiem-hoa', icon: '🧪', desc: 'Chuẩn độ pH, phản ứng ống nghiệm & mô hình Bohr' },
     { title: 'Nhắn Tin Nội Bộ (CBQ Chat)', path: '/chat', icon: '💬', desc: 'Hội thoại trực tiếp Thầy Cô, Phụ huynh & Học sinh' },
     { title: 'Điểm Tâm Sáng CBQ', path: '/bep-sang', icon: '🍳', desc: 'Chương trình điểm tâm sáng học đường' },
     { title: 'Tra Cứu Bằng Tốt Nghiệp & Học Bạ', path: '/tra-cuu-van-bang', icon: '📜', desc: 'Bằng tốt nghiệp THPT & học bạ điện tử' },

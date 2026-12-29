@@ -92,6 +92,7 @@ const StudentMaterialsHub = lazy(() => import('./pages/student_features/StudentM
 const StudentExamPortal = lazy(() => import('./pages/student_features/StudentExamPortal'));
 const EduVideoHub = lazy(() => import('./pages/EduVideoHub'));
 const AdminEduVideos = lazy(() => import('./pages/AdminEduVideos'));
+const ChemistryVirtualLab = lazy(() => import('./pages/ChemistryVirtualLab'));
 
 // Teacher Features
 const TeacherLogin = lazy(() => import('./pages/TeacherLogin'));
@@ -371,6 +372,8 @@ function App() {
 
           {/* Fullscreen Stage LED Screen Route (Public Access for Stage Display) */}
           <Route path="/truyen-lua-led" element={<StageLedTorch />} />
+          <Route path="/phong-thi-nghiem-hoa" element={<ChemistryVirtualLab />} />
+          <Route path="/phong-thi-nghiem-ao" element={<ChemistryVirtualLab />} />
           
           {/* Fallback */}
           <Route path="*" element={<Navigate to="/" replace />} />
