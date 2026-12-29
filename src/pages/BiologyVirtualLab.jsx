@@ -14,7 +14,7 @@ import {
   Pause,
   Info
 } from 'lucide-react';
-import LabStudioShell from '../components/LabStudioShell';
+import LabStudioShell, { useLabPresentation } from '../components/LabStudioShell';
 import UniversalThreeEngine from '../components/UniversalThreeEngine';
 import { biologySceneBuilder, computeBiologyMetrics, ORGANELLE_INFO } from '../lab3d/biologySceneBuilder';
 import { playClickSound, playSuccessSound } from '../utils/labSoundEffects';
@@ -228,6 +228,198 @@ const ASSESSMENT_BY_TOPIC = {
   ]
 };
 
+function BiologyStageContent({
+  topic,
+  setTopic,
+  sceneParams,
+  metrics,
+  selectedPart,
+  handleObjectClick,
+  handleRecord,
+  markStep,
+  controlsProps
+}) {
+  const { isPresenting } = useLabPresentation();
+  const {
+    cellType, setCellType, organelle, setOrganelle, basePairs, setBasePairs,
+    phase, setPhase, meiosisPhase, setMeiosisPhase, autoCycle, setAutoCycle,
+    lightIntensity, setLightIntensity, co2Level, setCo2Level,
+    glucoseCount, setGlucoseCount, aerobic, setAerobic,
+    physioMode, setPhysioMode, heartRate, setHeartRate
+  } = controlsProps;
+
+  return (
+    <>
+      {/* 9 Biology Topic Selector Tabs */}
+      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', backgroundColor: 'rgba(15, 23, 42, 0.78)', backdropFilter: 'blur(12px)', padding: '10px 12px', borderRadius: '14px', border: '1px solid rgba(148, 163, 184, 0.18)' }}>
+        {BIOLOGY_TOPICS.map((t) => {
+          const IconComp = t.icon;
+          const active = topic === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => {
+                playClickSound();
+                setTopic(t.id);
+              }}
+              style={tabBtn(active, t.color)}
+            >
+              <IconComp size={14} /> {t.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Main 3D Stage + Interactive Info */}
+      <div style={{ backgroundColor: 'rgba(15, 23, 42, 0.78)', backdropFilter: 'blur(12px)', borderRadius: '16px', padding: isPresenting ? '12px' : '16px', border: '1px solid rgba(148, 163, 184, 0.18)', display: 'flex', flexDirection: 'column', gap: '14px', boxShadow: '0 10px 30px rgba(0,0,0,0.32)' }}>
+        <UniversalThreeEngine
+          sceneBuilder={biologySceneBuilder}
+          sceneType={topic}
+          params={sceneParams}
+          height={isPresenting ? '68vh' : '500px'}
+          enableBloom={true}
+          showCallouts={true}
+          onObjectClick={handleObjectClick}
+        />
+
+        {/* Interactive Click Annotation Banner */}
+        {selectedPart && (
+          <div style={{ backgroundColor: 'rgba(22, 163, 74, 0.16)', border: '1px solid rgba(74, 222, 128, 0.45)', borderRadius: '12px', padding: '12px 14px', display: 'flex', gap: '10px', alignItems: 'flex-start' }}>
+            <Info size={18} color="#4ade80" style={{ flexShrink: 0, marginTop: '2px' }} />
+            <div>
+              <div style={{ fontWeight: '900', fontSize: '14px', color: '#86efac' }}>{selectedPart.name}</div>
+              <div style={{ fontSize: '13px', color: '#e2e8f0', marginTop: '2px', lineHeight: '1.45' }}>{selectedPart.role}</div>
+            </div>
+          </div>
+        )}
+
+        {/* Topic-Specific Controls & Live Metrics */}
+        <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', paddingTop: '8px', borderTop: '1px dashed rgba(148, 163, 184, 0.2)' }}>
+          {topic === 'cell_structure' && (
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+              <button type="button" onClick={() => { playClickSound(); setCellType('plant'); markStep(1); }} style={tabBtn(cellType === 'plant', '#16a34a')}>Tế bào Thực vật</button>
+              <button type="button" onClick={() => { playClickSound(); setCellType('animal'); markStep(1); }} style={tabBtn(cellType === 'animal', '#0284c7')}>Tế bào Động vật</button>
+              <span style={{ fontSize: '12.5px', color: '#94a3b8' }}>💡 Click trực tiếp lên bào quan 3D để xem chú thích chức năng</span>
+            </div>
+          )}
+
+          {topic === 'organelles' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', flex: 1 }}>
+              <div style={{ display: 'flex', gap: '7px', flexWrap: 'wrap' }}>
+                {[
+                  { id: 'mitochondria', label: 'Ti thể (ATP)' },
+                  { id: 'chloroplast', label: 'Lục lạp (Quang hợp)' },
+                  { id: 'nucleus', label: 'Nhân tế bào' },
+                  { id: 'golgi', label: 'Bộ máy Golgi' }
+                ].map((o) => (
+                  <button key={o.id} type="button" onClick={() => { playClickSound(); setOrganelle(o.id); markStep(1); }} style={tabBtn(organelle === o.id, '#0284c7')}>
+                    {o.label}
+                  </button>
+                ))}
+              </div>
+              <div style={{ fontSize: '12.5px', color: '#cbd5e1', backgroundColor: 'rgba(2, 6, 23, 0.65)', padding: '9px 12px', borderRadius: '9px', border: '1px solid rgba(148,163,184,0.2)' }}>
+                <b style={{ color: '#38bdf8' }}>{ORGANELLE_INFO[organelle]?.name}:</b> {ORGANELLE_INFO[organelle]?.role}
+              </div>
+            </div>
+          )}
+
+          {topic === 'dna' && (
+            <div style={{ display: 'flex', gap: '16px', alignItems: 'center', flexWrap: 'wrap', flex: 1 }}>
+              <div style={{ minWidth: '210px' }}>
+                <label style={lbl}>Số cặp nuclêôtit: <b style={{ color: '#4ade80' }}>{basePairs} cặp</b> ({metrics.totalNu} Nu)</label>
+                <input type="range" min="10" max="28" step="1" value={basePairs} onChange={(e) => { setBasePairs(Number(e.target.value)); markStep(1); }} style={{ width: '100%', accentColor: '#4ade80' }} />
+              </div>
+              <div style={metricChip}>Chiều dài L = <b>{metrics.lengthAngstrom} Å</b></div>
+              <span style={{ fontSize: '12.5px', color: '#cbd5e1' }}>
+                <b style={{ color: '#f87171' }}>A</b>=<b style={{ color: '#38bdf8' }}>T</b> • <b style={{ color: '#4ade80' }}>G</b>≡<b style={{ color: '#facc15' }}>C</b>
+              </span>
+            </div>
+          )}
+
+          {topic === 'rna' && (
+            <div style={{ fontSize: '13px', color: '#cbd5e1', flex: 1 }}>
+              <b style={{ color: '#38bdf8' }}>Cấu trúc mARN mạch đơn:</b> Khung đường Ribôzơ – Photphat gắn 4 loại đơn phân <b style={{ color: '#f87171' }}>A</b>, <b style={{ color: '#c084fc' }}>U (Uraxin)</b>, <b style={{ color: '#4ade80' }}>G</b>, <b style={{ color: '#facc15' }}>X</b>.
+            </div>
+          )}
+
+          {topic === 'mitosis' && (
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center', flex: 1 }}>
+              {MITOSIS_PHASES.map((p) => (
+                <button key={p.id} type="button" onClick={() => { playClickSound(); setAutoCycle(false); setPhase(p.id); markStep(1); }} style={tabBtn(phase === p.id, '#be123c')}>
+                  {p.label}
+                </button>
+              ))}
+              <button type="button" onClick={() => { playClickSound(); setAutoCycle((a) => !a); markStep(1); }} style={tabBtn(autoCycle, '#0284c7')}>
+                {autoCycle ? <><Pause size={13} /> Dừng hoạt ảnh</> : <><Play size={13} /> Chạy hoạt ảnh chu kì</>}
+              </button>
+            </div>
+          )}
+
+          {topic === 'meiosis' && (
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center', flex: 1 }}>
+              {MEIOSIS_PHASES.map((p) => (
+                <button key={p.id} type="button" onClick={() => { playClickSound(); setAutoCycle(false); setMeiosisPhase(p.id); markStep(1); }} style={tabBtn(meiosisPhase === p.id, '#9f1239')}>
+                  {p.label}
+                </button>
+              ))}
+              <button type="button" onClick={() => { playClickSound(); setAutoCycle((a) => !a); markStep(1); }} style={tabBtn(autoCycle, '#0284c7')}>
+                {autoCycle ? <><Pause size={13} /> Dừng hoạt ảnh</> : <><Play size={13} /> Tự động chạy</>}
+              </button>
+            </div>
+          )}
+
+          {topic === 'photosynthesis' && (
+            <div style={{ display: 'flex', gap: '14px', alignItems: 'center', flexWrap: 'wrap', flex: 1 }}>
+              <div style={{ minWidth: '170px' }}>
+                <label style={lbl}>Cường độ ánh sáng: <b style={{ color: '#4ade80' }}>{lightIntensity}%</b></label>
+                <input type="range" min="10" max="100" step="5" value={lightIntensity} onChange={(e) => { setLightIntensity(Number(e.target.value)); markStep(1); }} style={{ width: '100%', accentColor: '#4ade80' }} />
+              </div>
+              <div style={{ minWidth: '170px' }}>
+                <label style={lbl}>Nồng độ CO₂: <b style={{ color: '#4ade80' }}>{co2Level}%</b></label>
+                <input type="range" min="10" max="100" step="5" value={co2Level} onChange={(e) => { setCo2Level(Number(e.target.value)); markStep(1); }} style={{ width: '100%', accentColor: '#4ade80' }} />
+              </div>
+              <div style={metricChip}>Tốc độ sinh khí O₂: <b>{metrics.o2Rate}%</b></div>
+            </div>
+          )}
+
+          {topic === 'respiration' && (
+            <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap', flex: 1 }}>
+              <button type="button" onClick={() => { playClickSound(); setAerobic(true); markStep(1); }} style={tabBtn(aerobic, '#ea580c')}>Hiếu khí (Có O₂ • 32 ATP)</button>
+              <button type="button" onClick={() => { playClickSound(); setAerobic(false); markStep(1); }} style={tabBtn(!aerobic, '#64748b')}>Kị khí (Lên men • 2 ATP)</button>
+              <div style={{ minWidth: '150px' }}>
+                <label style={lbl}>Số phân tử Glucose: <b style={{ color: '#fb923c' }}>{glucoseCount}</b></label>
+                <input type="range" min="1" max="5" step="1" value={glucoseCount} onChange={(e) => { setGlucoseCount(Number(e.target.value)); markStep(1); }} style={{ width: '100%', accentColor: '#fb923c' }} />
+              </div>
+              <div style={metricChip}>Tổng năng lượng: <b>{metrics.totalATP} ATP</b> • <b>{metrics.co2Produced} CO₂</b></div>
+            </div>
+          )}
+
+          {topic === 'physiology' && (
+            <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap', flex: 1 }}>
+              <button type="button" onClick={() => { playClickSound(); setPhysioMode('animal_heart'); markStep(1); }} style={tabBtn(physioMode === 'animal_heart', '#dc2626')}>Động vật: Tuần hoàn Tim</button>
+              <button type="button" onClick={() => { playClickSound(); setPhysioMode('plant_transport'); markStep(1); }} style={tabBtn(physioMode === 'plant_transport', '#16a34a')}>Thực vật: Mạch gỗ & Mạch rây</button>
+              {physioMode === 'animal_heart' && (
+                <>
+                  <div style={{ minWidth: '170px' }}>
+                    <label style={lbl}>Nhịp tim: <b style={{ color: '#f87171' }}>{heartRate} BPM</b></label>
+                    <input type="range" min="50" max="150" step="5" value={heartRate} onChange={(e) => { setHeartRate(Number(e.target.value)); markStep(1); }} style={{ width: '100%', accentColor: '#f87171' }} />
+                  </div>
+                  <div style={metricChip}>Lưu lượng tim: <b>{metrics.cardiacOutput} L/phút</b></div>
+                </>
+              )}
+            </div>
+          )}
+
+          <button type="button" onClick={handleRecord} style={{ padding: '9px 15px', borderRadius: '9px', border: 'none', backgroundColor: '#16a34a', color: '#ffffff', fontWeight: '800', fontSize: '13px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+            <Save size={14} /> Ghi nhận quan sát
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}
+
 export default function BiologyVirtualLab() {
   const [searchParams] = useSearchParams();
   const initialTopic = searchParams.get('topic');
@@ -415,182 +607,33 @@ export default function BiologyVirtualLab() {
       topicKey={topic}
       topicTitle={`Sinh học — ${currentTopicMeta.label}`}
     >
-      {/* 9 Biology Topic Selector Tabs */}
-      <div style={{ display: 'flex', gap: '7px', flexWrap: 'wrap', backgroundColor: '#ffffff', padding: '12px 14px', borderRadius: '14px', border: '1px solid #e2e8f0' }}>
-        {BIOLOGY_TOPICS.map((t) => {
-          const IconComp = t.icon;
-          const active = topic === t.id;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => {
-                playClickSound();
-                setTopic(t.id);
-              }}
-              style={tabBtn(active, t.color)}
-            >
-              <IconComp size={14} /> {t.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Main 3D Stage + Interactive Info */}
-      <div style={{ backgroundColor: '#ffffff', borderRadius: '16px', padding: '16px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-        <UniversalThreeEngine
-          sceneBuilder={biologySceneBuilder}
-          sceneType={topic}
-          params={sceneParams}
-          height="420px"
-          enableBloom={true}
-          showCallouts={true}
-          onObjectClick={handleObjectClick}
-        />
-
-        {/* Interactive Click Annotation Banner */}
-        {selectedPart && (
-          <div style={{ backgroundColor: '#f0fdf4', border: '1.5px solid #22c55e', borderRadius: '12px', padding: '12px 14px', display: 'flex', gap: '10px', alignItems: 'flex-start' }}>
-            <Info size={18} color="#15803d" style={{ flexShrink: 0, marginTop: '2px' }} />
-            <div>
-              <div style={{ fontWeight: '900', fontSize: '14px', color: '#14532d' }}>{selectedPart.name}</div>
-              <div style={{ fontSize: '13px', color: '#1e293b', marginTop: '2px', lineHeight: '1.45' }}>{selectedPart.role}</div>
-            </div>
-          </div>
-        )}
-
-        {/* Topic-Specific Controls & Live Metrics */}
-        <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', paddingTop: '6px', borderTop: '1px dashed #e2e8f0' }}>
-          {topic === 'cell_structure' && (
-            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-              <button type="button" onClick={() => { playClickSound(); setCellType('plant'); markStep(1); }} style={tabBtn(cellType === 'plant', '#16a34a')}>Tế bào Thực vật</button>
-              <button type="button" onClick={() => { playClickSound(); setCellType('animal'); markStep(1); }} style={tabBtn(cellType === 'animal', '#0284c7')}>Tế bào Động vật</button>
-              <span style={{ fontSize: '12.5px', color: '#475569' }}>💡 Click trực tiếp lên bào quan 3D để xem chú thích chức năng</span>
-            </div>
-          )}
-
-          {topic === 'organelles' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', flex: 1 }}>
-              <div style={{ display: 'flex', gap: '7px', flexWrap: 'wrap' }}>
-                {[
-                  { id: 'mitochondria', label: 'Ti thể (ATP)' },
-                  { id: 'chloroplast', label: 'Lục lạp (Quang hợp)' },
-                  { id: 'nucleus', label: 'Nhân tế bào' },
-                  { id: 'golgi', label: 'Bộ máy Golgi' }
-                ].map((o) => (
-                  <button key={o.id} type="button" onClick={() => { playClickSound(); setOrganelle(o.id); markStep(1); }} style={tabBtn(organelle === o.id, '#0284c7')}>
-                    {o.label}
-                  </button>
-                ))}
-              </div>
-              <div style={{ fontSize: '12.5px', color: '#334155', backgroundColor: '#f8fafc', padding: '8px 10px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                <b>{ORGANELLE_INFO[organelle]?.name}:</b> {ORGANELLE_INFO[organelle]?.role}
-              </div>
-            </div>
-          )}
-
-          {topic === 'dna' && (
-            <div style={{ display: 'flex', gap: '16px', alignItems: 'center', flexWrap: 'wrap', flex: 1 }}>
-              <div style={{ minWidth: '210px' }}>
-                <label style={lbl}>Số cặp nuclêôtit: <b>{basePairs} cặp</b> ({metrics.totalNu} Nu)</label>
-                <input type="range" min="10" max="28" step="1" value={basePairs} onChange={(e) => { setBasePairs(Number(e.target.value)); markStep(1); }} style={{ width: '100%' }} />
-              </div>
-              <div style={metricChip}>Chiều dài L = <b>{metrics.lengthAngstrom} Å</b></div>
-              <span style={{ fontSize: '12.5px', color: '#334155' }}>
-                <b style={{ color: '#ef4444' }}>A</b>=<b style={{ color: '#0284c7' }}>T</b> • <b style={{ color: '#16a34a' }}>G</b>≡<b style={{ color: '#ca8a04' }}>C</b>
-              </span>
-            </div>
-          )}
-
-          {topic === 'rna' && (
-            <div style={{ fontSize: '13px', color: '#334155', flex: 1 }}>
-              <b>Cấu trúc mARN mạch đơn:</b> Khung đường Ribôzơ – Photphat gắn 4 loại đơn phân <b style={{ color: '#ef4444' }}>A</b>, <b style={{ color: '#a855f7' }}>U (Uraxin)</b>, <b style={{ color: '#16a34a' }}>G</b>, <b style={{ color: '#ca8a04' }}>X</b>.
-            </div>
-          )}
-
-          {topic === 'mitosis' && (
-            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center', flex: 1 }}>
-              {MITOSIS_PHASES.map((p) => (
-                <button key={p.id} type="button" onClick={() => { playClickSound(); setAutoCycle(false); setPhase(p.id); markStep(1); }} style={tabBtn(phase === p.id, '#be123c')}>
-                  {p.label}
-                </button>
-              ))}
-              <button type="button" onClick={() => { playClickSound(); setAutoCycle((a) => !a); markStep(1); }} style={tabBtn(autoCycle, '#0284c7')}>
-                {autoCycle ? <><Pause size={13} /> Dừng hoạt ảnh</> : <><Play size={13} /> Chạy hoạt ảnh chu kì</>}
-              </button>
-            </div>
-          )}
-
-          {topic === 'meiosis' && (
-            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center', flex: 1 }}>
-              {MEIOSIS_PHASES.map((p) => (
-                <button key={p.id} type="button" onClick={() => { playClickSound(); setAutoCycle(false); setMeiosisPhase(p.id); markStep(1); }} style={tabBtn(meiosisPhase === p.id, '#9f1239')}>
-                  {p.label}
-                </button>
-              ))}
-              <button type="button" onClick={() => { playClickSound(); setAutoCycle((a) => !a); markStep(1); }} style={tabBtn(autoCycle, '#0284c7')}>
-                {autoCycle ? <><Pause size={13} /> Dừng hoạt ảnh</> : <><Play size={13} /> Tự động chạy</>}
-              </button>
-            </div>
-          )}
-
-          {topic === 'photosynthesis' && (
-            <div style={{ display: 'flex', gap: '14px', alignItems: 'center', flexWrap: 'wrap', flex: 1 }}>
-              <div style={{ minWidth: '170px' }}>
-                <label style={lbl}>Cường độ ánh sáng: <b>{lightIntensity}%</b></label>
-                <input type="range" min="10" max="100" step="5" value={lightIntensity} onChange={(e) => { setLightIntensity(Number(e.target.value)); markStep(1); }} style={{ width: '100%' }} />
-              </div>
-              <div style={{ minWidth: '170px' }}>
-                <label style={lbl}>Nồng độ CO₂: <b>{co2Level}%</b></label>
-                <input type="range" min="10" max="100" step="5" value={co2Level} onChange={(e) => { setCo2Level(Number(e.target.value)); markStep(1); }} style={{ width: '100%' }} />
-              </div>
-              <div style={metricChip}>Tốc độ sinh khí O₂: <b>{metrics.o2Rate}%</b></div>
-            </div>
-          )}
-
-          {topic === 'respiration' && (
-            <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap', flex: 1 }}>
-              <button type="button" onClick={() => { playClickSound(); setAerobic(true); markStep(1); }} style={tabBtn(aerobic, '#ea580c')}>Hiếu khí (Có O₂ • 32 ATP)</button>
-              <button type="button" onClick={() => { playClickSound(); setAerobic(false); markStep(1); }} style={tabBtn(!aerobic, '#64748b')}>Kị khí (Lên men • 2 ATP)</button>
-              <div style={{ minWidth: '150px' }}>
-                <label style={lbl}>Số phân tử Glucose: <b>{glucoseCount}</b></label>
-                <input type="range" min="1" max="5" step="1" value={glucoseCount} onChange={(e) => { setGlucoseCount(Number(e.target.value)); markStep(1); }} style={{ width: '100%' }} />
-              </div>
-              <div style={metricChip}>Tổng năng lượng: <b>{metrics.totalATP} ATP</b> • <b>{metrics.co2Produced} CO₂</b></div>
-            </div>
-          )}
-
-          {topic === 'physiology' && (
-            <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap', flex: 1 }}>
-              <button type="button" onClick={() => { playClickSound(); setPhysioMode('animal_heart'); markStep(1); }} style={tabBtn(physioMode === 'animal_heart', '#dc2626')}>Động vật: Tuần hoàn Tim</button>
-              <button type="button" onClick={() => { playClickSound(); setPhysioMode('plant_transport'); markStep(1); }} style={tabBtn(physioMode === 'plant_transport', '#16a34a')}>Thực vật: Mạch gỗ & Mạch rây</button>
-              {physioMode === 'animal_heart' && (
-                <>
-                  <div style={{ minWidth: '170px' }}>
-                    <label style={lbl}>Nhịp tim: <b>{heartRate} BPM</b></label>
-                    <input type="range" min="50" max="150" step="5" value={heartRate} onChange={(e) => { setHeartRate(Number(e.target.value)); markStep(1); }} style={{ width: '100%' }} />
-                  </div>
-                  <div style={metricChip}>Lưu lượng tim: <b>{metrics.cardiacOutput} L/phút</b></div>
-                </>
-              )}
-            </div>
-          )}
-
-          <button type="button" onClick={handleRecord} style={{ padding: '9px 15px', borderRadius: '9px', border: 'none', backgroundColor: '#16a34a', color: '#ffffff', fontWeight: '800', fontSize: '13px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-            <Save size={14} /> Ghi nhận quan sát
-          </button>
-        </div>
-      </div>
+      <BiologyStageContent
+        topic={topic}
+        setTopic={setTopic}
+        sceneParams={sceneParams}
+        metrics={metrics}
+        selectedPart={selectedPart}
+        handleObjectClick={handleObjectClick}
+        handleRecord={handleRecord}
+        markStep={markStep}
+        controlsProps={{
+          cellType, setCellType, organelle, setOrganelle, basePairs, setBasePairs,
+          phase, setPhase, meiosisPhase, setMeiosisPhase, autoCycle, setAutoCycle,
+          lightIntensity, setLightIntensity, co2Level, setCo2Level,
+          glucoseCount, setGlucoseCount, aerobic, setAerobic,
+          physioMode, setPhysioMode, heartRate, setHeartRate
+        }}
+      />
     </LabStudioShell>
   );
 }
 
 const tabBtn = (active, bg) => ({
-  padding: '7px 11px',
-  borderRadius: '9px',
-  border: active ? 'none' : '1px solid #cbd5e1',
-  backgroundColor: active ? bg : '#ffffff',
-  color: active ? '#ffffff' : '#334155',
+  padding: '7px 12px',
+  borderRadius: '999px',
+  border: active ? '1px solid rgba(255,255,255,0.28)' : '1px solid rgba(148,163,184,0.22)',
+  backgroundColor: active ? bg : 'rgba(30, 41, 59, 0.65)',
+  color: active ? '#ffffff' : '#cbd5e1',
   fontWeight: '800',
   fontSize: '12.5px',
   cursor: 'pointer',
@@ -598,12 +641,12 @@ const tabBtn = (active, bg) => ({
   alignItems: 'center',
   gap: '5px'
 });
-const lbl = { display: 'block', fontSize: '12.5px', color: '#334155', marginBottom: '4px' };
+const lbl = { display: 'block', fontSize: '12.5px', color: '#cbd5e1', marginBottom: '4px' };
 const metricChip = {
   padding: '7px 12px',
   borderRadius: '9px',
-  backgroundColor: '#f0fdf4',
-  border: '1px solid #86efac',
-  color: '#14532d',
+  backgroundColor: 'rgba(22, 163, 74, 0.16)',
+  border: '1px solid rgba(74, 222, 128, 0.4)',
+  color: '#86efac',
   fontSize: '13px'
 };

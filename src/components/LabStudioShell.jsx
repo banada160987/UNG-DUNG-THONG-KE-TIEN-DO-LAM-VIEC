@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import gsap from 'gsap';
 import {
@@ -17,7 +17,10 @@ import {
   Volume2,
   VolumeX,
   Check,
-  XCircle
+  XCircle,
+  Maximize2,
+  Minimize2,
+  X
 } from 'lucide-react';
 import {
   fetchVlabExperiments,
@@ -27,10 +30,13 @@ import {
 } from '../services/virtualLabService';
 import { isLabSoundEnabled, setLabSoundEnabled, playClickSound, playSuccessSound } from '../utils/labSoundEffects';
 
+const LabPresentationContext = createContext({ isPresenting: false });
+export const useLabPresentation = () => useContext(LabPresentationContext);
+
 const LEARNING_MODES = [
-  { id: 'free', label: 'Free Exploration', vi: 'Khám phá tự do', icon: Compass },
-  { id: 'guided', label: 'Guided Experiment', vi: 'Thực hành hướng dẫn', icon: ListChecks },
-  { id: 'challenge', label: 'Challenge Mode', vi: 'Thử thách', icon: Trophy },
+  { id: 'free', label: 'Free Exploration', vi: 'Khám phá', icon: Compass },
+  { id: 'guided', label: 'Guided', vi: 'Hướng dẫn', icon: ListChecks },
+  { id: 'challenge', label: 'Challenge', vi: 'Thử thách', icon: Trophy },
   { id: 'assessment', label: 'Assessment', vi: 'Đánh giá', icon: FileQuestion },
   { id: 'results', label: 'Results', vi: 'Kết quả', icon: BarChart3 }
 ];
@@ -45,7 +51,6 @@ export default function LabStudioShell({
   measuredPoints = [],
   onRemoveMeasuredPoint,
   buildParameters,
-  // Learning Engine 5-mode optional props (backward-compatible)
   learningMode: controlledMode,
   onLearningModeChange,
   guidedSteps = [],
@@ -64,6 +69,9 @@ export default function LabStudioShell({
     else setInternalMode(m);
   };
 
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [isPresenting, setIsPresenting] = useState(false);
+  const [showSubmitInPresent, setShowSubmitInPresent] = useState(false);
   const [soundOn, setSoundOn] = useState(() => isLabSoundEnabled());
   const [lessons, setLessons] = useState([]);
   const [selectedLessonId, setSelectedLessonId] = useState('');
@@ -76,7 +84,6 @@ export default function LabStudioShell({
   const [gradeScore, setGradeScore] = useState('');
   const [gradeComment, setGradeComment] = useState('');
 
-  // Assessment state per topic
   const [quizAnswers, setQuizAnswers] = useState({});
   const [quizSubmitted, setQuizSubmitted] = useState(false);
   const [quizScore, setQuizScore] = useState(null);
@@ -88,6 +95,43 @@ export default function LabStudioShell({
     setQuizSubmitted(false);
     setQuizScore(null);
   }, [topicKey]);
+
+  useEffect(() => {
+    const onFsChange = () => {
+      if (!document.fullscreenElement) {
+        setIsPresenting(false);
+      }
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
+
+  const togglePresentation = () => {
+    playClickSound();
+    setIsPresenting((prev) => {
+      const next = !prev;
+      if (next) {
+        setDrawerOpen(false);
+        setShowSubmitInPresent(false);
+        try {
+          if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+            document.documentElement.requestFullscreen().catch(() => {});
+          }
+        } catch {
+          // Fallback to cinema layout without native fullscreen
+        }
+      } else {
+        try {
+          if (document.fullscreenElement && document.exitFullscreen) {
+            document.exitFullscreen().catch(() => {});
+          }
+        } catch {
+          // Ignore
+        }
+      }
+      return next;
+    });
+  };
 
   const loadData = async () => {
     const [ls, rs] = await Promise.all([
@@ -108,7 +152,7 @@ export default function LabStudioShell({
 
   useEffect(() => {
     if (stageRef.current) {
-      gsap.fromTo(stageRef.current, { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.35, ease: 'power2.out' });
+      gsap.fromTo(stageRef.current, { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.3, ease: 'power2.out' });
     }
   }, [activeMode]);
 
@@ -186,234 +230,221 @@ export default function LabStudioShell({
   };
 
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: '#f1f5f9', fontFamily: 'system-ui, -apple-system, sans-serif', color: '#0f172a' }}>
-      <style>{`
-        .cbq-vlab-grid {
-          display: grid;
-          grid-template-columns: minmax(260px, 310px) 1fr;
-          gap: 18px;
-          align-items: start;
-        }
-        @media (max-width: 960px) {
-          .cbq-vlab-grid {
-            grid-template-columns: 1fr;
-          }
-        }
-      `}</style>
-
-      <header
+    <LabPresentationContext.Provider value={{ isPresenting }}>
+      <div
         style={{
-          background: `linear-gradient(135deg, #0f172a 0%, ${accentColor} 100%)`,
-          color: '#ffffff',
-          padding: '12px 20px',
-          boxShadow: '0 4px 20px rgba(15,23,42,0.16)',
-          position: 'sticky',
-          top: 0,
-          zIndex: 50
+          minHeight: '100vh',
+          background: 'radial-gradient(circle at 18% 0%, #13213c 0%, #070d19 52%, #050912 100%)',
+          fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+          color: '#f8fafc'
         }}
       >
-        <div style={{ maxWidth: '1440px', margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <Link
-              to="/phong-thi-nghiem-ao"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '7px 12px',
-                borderRadius: '8px',
-                backgroundColor: 'rgba(255,255,255,0.14)',
-                color: '#ffffff',
-                textDecoration: 'none',
-                fontSize: '13px',
-                fontWeight: '700'
-              }}
-            >
-              <ArrowLeft size={16} /> Cổng Lab Ảo
-            </Link>
-            <div>
-              <div style={{ fontSize: '17.5px', fontWeight: '900' }}>{title}</div>
-              <div style={{ fontSize: '12px', color: '#e2e8f0' }}>{subtitle}</div>
-            </div>
-          </div>
+        <style>{`
+          .cbq-studio-scroll::-webkit-scrollbar { height: 6px; width: 6px; }
+          .cbq-studio-scroll::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.3); border-radius: 999px; }
+          .cbq-studio-scroll::-webkit-scrollbar-track { background: transparent; }
+        `}</style>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              onClick={toggleSound}
-              title={soundOn ? 'Tắt âm thanh phòng thí nghiệm' : 'Bật âm thanh phòng thí nghiệm'}
-              style={{
-                padding: '7px 11px',
-                borderRadius: '9px',
-                border: '1px solid rgba(255,255,255,0.28)',
-                backgroundColor: soundOn ? 'rgba(34,197,94,0.24)' : 'rgba(15,23,42,0.35)',
-                color: '#ffffff',
-                fontWeight: '700',
-                fontSize: '12px',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '5px'
-              }}
-            >
-              {soundOn ? <Volume2 size={15} /> : <VolumeX size={15} />}
-              {soundOn ? 'Âm thanh: Bật' : 'Âm thanh: Tắt'}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveMode('results')}
-              style={{
-                padding: '7px 13px',
-                borderRadius: '9px',
-                border: 'none',
-                backgroundColor: activeMode === 'results' ? '#f59e0b' : 'rgba(255,255,255,0.15)',
-                color: activeMode === 'results' ? '#0f172a' : '#ffffff',
-                fontWeight: '800',
-                fontSize: '12.5px',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '5px'
-              }}
-            >
-              <ClipboardList size={15} /> Sổ Kết Quả ({results.length})
-            </button>
-          </div>
-        </div>
-
-        {/* Learning Engine 5 Modes Bar */}
-        <div style={{ maxWidth: '1440px', margin: '10px auto 0', display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-          {LEARNING_MODES.map((m) => {
-            const IconComp = m.icon;
-            const isActive = activeMode === m.id;
-            return (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => setActiveMode(m.id)}
+        {/* SLEEK GLASS TOP BAR */}
+        <header
+          style={{
+            backgroundColor: 'rgba(9, 14, 28, 0.88)',
+            backdropFilter: 'blur(14px)',
+            borderBottom: '1px solid rgba(148, 163, 184, 0.16)',
+            padding: isPresenting ? '8px 18px' : '10px 20px',
+            position: 'sticky',
+            top: 0,
+            zIndex: 50
+          }}
+        >
+          <div style={{ maxWidth: '1600px', margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <Link
+                to="/phong-thi-nghiem-ao"
                 style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  padding: '6px 11px',
+                  borderRadius: '9px',
+                  backgroundColor: 'rgba(255,255,255,0.08)',
+                  border: '1px solid rgba(148,163,184,0.2)',
+                  color: '#e2e8f0',
+                  textDecoration: 'none',
+                  fontSize: '12.5px',
+                  fontWeight: '700'
+                }}
+              >
+                <ArrowLeft size={15} /> Cổng Lab
+              </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  playClickSound();
+                  setDrawerOpen((d) => !d);
+                }}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
                   padding: '6px 12px',
-                  borderRadius: '999px',
-                  border: isActive ? '1.5px solid #ffffff' : '1px solid rgba(255,255,255,0.22)',
-                  backgroundColor: isActive ? '#ffffff' : 'rgba(15,23,42,0.32)',
-                  color: isActive ? '#0f172a' : '#e2e8f0',
-                  fontSize: '12px',
+                  borderRadius: '9px',
+                  backgroundColor: drawerOpen ? accentColor : 'rgba(56, 189, 248, 0.14)',
+                  border: `1px solid ${drawerOpen ? accentColor : 'rgba(56, 189, 248, 0.35)'}`,
+                  color: '#ffffff',
+                  fontSize: '12.5px',
                   fontWeight: '800',
+                  cursor: 'pointer'
+                }}
+              >
+                <BookOpen size={15} /> Giáo án ({lessons.length})
+              </button>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: isPresenting ? '15px' : '16.5px', fontWeight: '900', letterSpacing: '0.2px', color: '#f8fafc' }}>
+                  {title}
+                </div>
+                {!isPresenting && (
+                  <div style={{ fontSize: '11.5px', color: '#94a3b8' }}>{subtitle}</div>
+                )}
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '7px', flexWrap: 'wrap' }}>
+              {/* Learning Engine 5 Modes Compact Segmented Pill */}
+              <div
+                style={{
+                  display: 'inline-flex',
+                  gap: '3px',
+                  padding: '3px',
+                  borderRadius: '999px',
+                  backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                  border: '1px solid rgba(148, 163, 184, 0.2)',
+                  flexWrap: 'wrap'
+                }}
+              >
+                {LEARNING_MODES.map((m) => {
+                  const IconComp = m.icon;
+                  const isActive = activeMode === m.id;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => setActiveMode(m.id)}
+                      title={`${m.label} (${m.vi})`}
+                      style={{
+                        padding: '5px 10px',
+                        borderRadius: '999px',
+                        border: 'none',
+                        backgroundColor: isActive ? accentColor : 'transparent',
+                        color: isActive ? '#ffffff' : '#94a3b8',
+                        fontSize: '11.5px',
+                        fontWeight: '800',
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px'
+                      }}
+                    >
+                      <IconComp size={13} />
+                      <span>{m.vi}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={toggleSound}
+                title={soundOn ? 'Tắt âm thanh' : 'Bật âm thanh'}
+                style={topIconBtn(soundOn ? 'rgba(34,197,94,0.2)' : 'rgba(255,255,255,0.07)', soundOn ? '#4ade80' : '#94a3b8')}
+              >
+                {soundOn ? <Volume2 size={15} /> : <VolumeX size={15} />}
+              </button>
+
+              <button
+                type="button"
+                onClick={togglePresentation}
+                style={{
+                  padding: '6px 13px',
+                  borderRadius: '9px',
+                  border: isPresenting ? '1px solid #f59e0b' : '1px solid rgba(56, 189, 248, 0.45)',
+                  backgroundColor: isPresenting ? '#f59e0b' : 'rgba(2, 132, 199, 0.25)',
+                  color: isPresenting ? '#0f172a' : '#38bdf8',
+                  fontWeight: '900',
+                  fontSize: '12.5px',
                   cursor: 'pointer',
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '5px'
                 }}
               >
-                <IconComp size={14} />
-                <span>{m.label}</span>
-                <span style={{ opacity: 0.78, fontWeight: '600', fontSize: '11px' }}>({m.vi})</span>
+                {isPresenting ? <><Minimize2 size={14} /> Thoát Trình chiếu</> : <><Maximize2 size={14} /> Trình chiếu</>}
               </button>
-            );
-          })}
-        </div>
-      </header>
 
-      <main ref={stageRef} style={{ maxWidth: '1440px', margin: '0 auto', padding: '18px' }}>
-        {activeMode === 'results' ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
-              <div style={statCard}>
-                <div style={{ fontSize: '12px', color: '#64748b', fontWeight: '700' }}>Tổng bài nộp Database</div>
-                <div style={{ fontSize: '26px', fontWeight: '900', color: accentColor }}>{results.length}</div>
-              </div>
-              <div style={statCard}>
-                <div style={{ fontSize: '12px', color: '#64748b', fontWeight: '700' }}>Số mẫu đo phiên hiện tại</div>
-                <div style={{ fontSize: '26px', fontWeight: '900', color: '#0284c7' }}>{measuredPoints.length}</div>
-              </div>
-              <div style={statCard}>
-                <div style={{ fontSize: '12px', color: '#64748b', fontWeight: '700' }}>Điểm trắc nghiệm Assessment</div>
-                <div style={{ fontSize: '26px', fontWeight: '900', color: '#16a34a' }}>
-                  {quizScore !== null ? `${quizScore}/10` : 'Chưa làm'}
-                </div>
-              </div>
-              <div style={statCard}>
-                <div style={{ fontSize: '12px', color: '#64748b', fontWeight: '700' }}>Trạng thái Challenge Mode</div>
-                <div style={{ fontSize: '18px', fontWeight: '900', color: challengePassed ? '#16a34a' : '#f59e0b', marginTop: '4px' }}>
-                  {challengePassed ? '✅ Đã hoàn thành' : '⏳ Chưa đạt mục tiêu'}
-                </div>
-              </div>
-            </div>
-
-            <div style={{ backgroundColor: '#ffffff', borderRadius: '16px', padding: '20px', border: '1px solid #e2e8f0' }}>
-              <h3 style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Award size={20} color="#f59e0b" /> Danh Sách Kết Quả Thực Hành Đã Nộp ({results.length})
-              </h3>
-              <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
-                  <thead>
-                    <tr style={{ backgroundColor: '#f8fafc', borderBottom: '2px solid #e2e8f0', textAlign: 'left' }}>
-                      <th style={{ padding: '10px' }}>Học sinh</th>
-                      <th style={{ padding: '10px' }}>Lớp</th>
-                      <th style={{ padding: '10px' }}>Bài thí nghiệm</th>
-                      <th style={{ padding: '10px' }}>Mẫu đo</th>
-                      <th style={{ padding: '10px' }}>Điểm Assessment</th>
-                      <th style={{ padding: '10px' }}>Điểm GV</th>
-                      <th style={{ padding: '10px', textAlign: 'right' }}>Chấm bài</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {results.map((r) => (
-                      <tr key={r.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                        <td style={{ padding: '10px', fontWeight: 'bold' }}>{r.student_name}</td>
-                        <td style={{ padding: '10px', fontWeight: 'bold', color: '#be123c' }}>{r.student_class}</td>
-                        <td style={{ padding: '10px' }}>{r.experiment_title}</td>
-                        <td style={{ padding: '10px' }}>{(r.measured_data || []).length} mẫu</td>
-                        <td style={{ padding: '10px', fontWeight: 'bold', color: '#0284c7' }}>
-                          {r.parameters?.quiz_score != null ? `${r.parameters.quiz_score}/10` : '—'}
-                        </td>
-                        <td style={{ padding: '10px', fontWeight: 'bold', color: '#16a34a' }}>
-                          {r.teacher_score ?? 'Chưa chấm'}
-                        </td>
-                        <td style={{ padding: '10px', textAlign: 'right' }}>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setGradingRow(r);
-                              setGradeScore(r.teacher_score ?? '');
-                              setGradeComment(r.teacher_comment || '');
-                            }}
-                            style={{
-                              padding: '5px 10px',
-                              borderRadius: '6px',
-                              border: '1px solid #0284c7',
-                              backgroundColor: '#e0f2fe',
-                              color: '#0369a1',
-                              fontWeight: 'bold',
-                              cursor: 'pointer'
-                            }}
-                          >
-                            Chấm điểm
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <button
+                type="button"
+                onClick={() => setActiveMode('results')}
+                style={{
+                  padding: '6px 11px',
+                  borderRadius: '9px',
+                  border: '1px solid rgba(148,163,184,0.22)',
+                  backgroundColor: activeMode === 'results' ? '#f59e0b' : 'rgba(255,255,255,0.07)',
+                  color: activeMode === 'results' ? '#0f172a' : '#e2e8f0',
+                  fontWeight: '800',
+                  fontSize: '12px',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px'
+                }}
+              >
+                <ClipboardList size={14} /> ({results.length})
+              </button>
             </div>
           </div>
-        ) : (
-          <div className="cbq-vlab-grid">
+        </header>
+
+        {/* SLIDE-OVER LESSON DRAWER ("GIÁO ÁN") */}
+        {drawerOpen && (
+          <div
+            onClick={() => setDrawerOpen(false)}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              backgroundColor: 'rgba(2, 6, 23, 0.65)',
+              backdropFilter: 'blur(4px)',
+              zIndex: 80,
+              display: 'flex'
+            }}
+          >
             <aside
+              onClick={(e) => e.stopPropagation()}
+              className="cbq-studio-scroll"
               style={{
-                backgroundColor: '#ffffff',
-                borderRadius: '16px',
-                padding: '16px',
-                border: '1px solid #e2e8f0',
-                boxShadow: '0 4px 16px rgba(15,23,42,0.05)'
+                width: '340px',
+                maxWidth: '90vw',
+                height: '100%',
+                backgroundColor: '#0f172a',
+                borderRight: '1px solid rgba(148, 163, 184, 0.22)',
+                padding: '18px',
+                overflowY: 'auto',
+                boxShadow: '12px 0 40px rgba(0,0,0,0.5)'
               }}
             >
-              <h3 style={{ margin: '0 0 10px 0', fontSize: '15px', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <BookOpen size={17} color={accentColor} /> Giáo Án Database ({lessons.length})
-              </h3>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '260px', overflowY: 'auto' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+                <h3 style={{ margin: 0, fontSize: '15.5px', fontWeight: '900', color: '#f8fafc', display: 'flex', alignItems: 'center', gap: '7px' }}>
+                  <BookOpen size={17} color="#38bdf8" /> Giáo Án Thực Hành ({lessons.length})
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setDrawerOpen(false)}
+                  style={{ width: '30px', height: '30px', borderRadius: '8px', border: '1px solid rgba(148,163,184,0.25)', backgroundColor: 'rgba(255,255,255,0.06)', color: '#e2e8f0', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 {lessons.map((l) => {
                   const active = currentLesson?.id === l.id;
                   return (
@@ -423,46 +454,142 @@ export default function LabStudioShell({
                         playClickSound();
                         setSelectedLessonId(l.id);
                         if (onSelectLesson) onSelectLesson(l);
+                        setDrawerOpen(false);
                       }}
                       style={{
                         padding: '10px 12px',
-                        borderRadius: '10px',
-                        border: active ? `2px solid ${accentColor}` : '1px solid #e2e8f0',
-                        backgroundColor: active ? '#f8fafc' : '#ffffff',
+                        borderRadius: '11px',
+                        border: active ? `1.5px solid ${accentColor}` : '1px solid rgba(148,163,184,0.18)',
+                        backgroundColor: active ? 'rgba(56, 189, 248, 0.14)' : 'rgba(30, 41, 59, 0.55)',
                         cursor: 'pointer'
                       }}
                     >
-                      <span style={{ fontSize: '10.5px', fontWeight: '800', color: accentColor }}>{l.grade_level}</span>
-                      <div style={{ fontSize: '13px', fontWeight: '700', marginTop: '2px' }}>{l.title}</div>
+                      <span style={{ fontSize: '10.5px', fontWeight: '800', color: '#38bdf8' }}>{l.grade_level}</span>
+                      <div style={{ fontSize: '13px', fontWeight: '700', marginTop: '2px', color: '#f8fafc' }}>{l.title}</div>
                     </div>
                   );
                 })}
               </div>
 
               {currentLesson && (
-                <div style={{ marginTop: '14px', paddingTop: '12px', borderTop: '1px dashed #cbd5e1', fontSize: '12.5px', lineHeight: '1.5' }}>
-                  <div style={{ fontWeight: '800', marginBottom: '4px' }}>🎯 Mục tiêu & Lý thuyết</div>
-                  <p style={{ margin: '0 0 6px 0', color: '#334155' }}>{currentLesson.objective}</p>
-                  <div style={{ padding: '8px', borderRadius: '8px', backgroundColor: '#fffbeb', border: '1px solid #fde68a', color: '#92400e', marginBottom: '8px' }}>
+                <div style={{ marginTop: '16px', paddingTop: '14px', borderTop: '1px dashed rgba(148,163,184,0.25)', fontSize: '12.5px', lineHeight: '1.55' }}>
+                  <div style={{ fontWeight: '800', marginBottom: '6px', color: '#38bdf8' }}>🎯 Mục tiêu & Lý thuyết</div>
+                  <p style={{ margin: '0 0 8px 0', color: '#cbd5e1' }}>{currentLesson.objective}</p>
+                  <div style={{ padding: '10px', borderRadius: '9px', backgroundColor: 'rgba(245, 158, 11, 0.12)', border: '1px solid rgba(245, 158, 11, 0.3)', color: '#fde68a', marginBottom: '10px' }}>
                     {currentLesson.theory_summary}
                   </div>
-                  <ol style={{ margin: 0, paddingLeft: '18px', color: '#475569' }}>
+                  <ol style={{ margin: 0, paddingLeft: '18px', color: '#cbd5e1' }}>
                     {(currentLesson.steps || []).map((s, idx) => (
-                      <li key={idx}>{s}</li>
+                      <li key={idx} style={{ marginBottom: '4px' }}>{s}</li>
                     ))}
                   </ol>
                 </div>
               )}
             </aside>
+          </div>
+        )}
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', minWidth: 0 }}>
+        {/* MAIN FULL-WIDTH STAGE */}
+        <main
+          ref={stageRef}
+          style={{
+            maxWidth: isPresenting ? '100%' : '1560px',
+            margin: '0 auto',
+            padding: isPresenting ? '10px 16px 20px' : '16px 20px 28px'
+          }}
+        >
+          {activeMode === 'results' ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
+                <div style={statCard}>
+                  <div style={{ fontSize: '12px', color: '#94a3b8', fontWeight: '700' }}>Tổng bài nộp Database</div>
+                  <div style={{ fontSize: '26px', fontWeight: '900', color: '#38bdf8' }}>{results.length}</div>
+                </div>
+                <div style={statCard}>
+                  <div style={{ fontSize: '12px', color: '#94a3b8', fontWeight: '700' }}>Số mẫu đo phiên hiện tại</div>
+                  <div style={{ fontSize: '26px', fontWeight: '900', color: '#a78bfa' }}>{measuredPoints.length}</div>
+                </div>
+                <div style={statCard}>
+                  <div style={{ fontSize: '12px', color: '#94a3b8', fontWeight: '700' }}>Điểm trắc nghiệm Assessment</div>
+                  <div style={{ fontSize: '26px', fontWeight: '900', color: '#4ade80' }}>
+                    {quizScore !== null ? `${quizScore}/10` : 'Chưa làm'}
+                  </div>
+                </div>
+                <div style={statCard}>
+                  <div style={{ fontSize: '12px', color: '#94a3b8', fontWeight: '700' }}>Trạng thái Challenge Mode</div>
+                  <div style={{ fontSize: '17px', fontWeight: '900', color: challengePassed ? '#4ade80' : '#fbbf24', marginTop: '4px' }}>
+                    {challengePassed ? '✅ Đã hoàn thành' : '⏳ Chưa đạt mục tiêu'}
+                  </div>
+                </div>
+              </div>
+
+              <div style={glassCard}>
+                <h3 style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: '8px', color: '#f8fafc' }}>
+                  <Award size={20} color="#fbbf24" /> Danh Sách Kết Quả Thực Hành Đã Nộp ({results.length})
+                </h3>
+                <div style={{ overflowX: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', color: '#e2e8f0' }}>
+                    <thead>
+                      <tr style={{ backgroundColor: 'rgba(30,41,59,0.85)', borderBottom: '1px solid rgba(148,163,184,0.22)', textAlign: 'left' }}>
+                        <th style={{ padding: '10px' }}>Học sinh</th>
+                        <th style={{ padding: '10px' }}>Lớp</th>
+                        <th style={{ padding: '10px' }}>Bài thí nghiệm</th>
+                        <th style={{ padding: '10px' }}>Mẫu đo</th>
+                        <th style={{ padding: '10px' }}>Điểm Assessment</th>
+                        <th style={{ padding: '10px' }}>Điểm GV</th>
+                        <th style={{ padding: '10px', textAlign: 'right' }}>Chấm bài</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {results.map((r) => (
+                        <tr key={r.id} style={{ borderBottom: '1px solid rgba(148,163,184,0.12)' }}>
+                          <td style={{ padding: '10px', fontWeight: 'bold' }}>{r.student_name}</td>
+                          <td style={{ padding: '10px', fontWeight: 'bold', color: '#fb7185' }}>{r.student_class}</td>
+                          <td style={{ padding: '10px' }}>{r.experiment_title}</td>
+                          <td style={{ padding: '10px' }}>{(r.measured_data || []).length} mẫu</td>
+                          <td style={{ padding: '10px', fontWeight: 'bold', color: '#38bdf8' }}>
+                            {r.parameters?.quiz_score != null ? `${r.parameters.quiz_score}/10` : '—'}
+                          </td>
+                          <td style={{ padding: '10px', fontWeight: 'bold', color: '#4ade80' }}>
+                            {r.teacher_score ?? 'Chưa chấm'}
+                          </td>
+                          <td style={{ padding: '10px', textAlign: 'right' }}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setGradingRow(r);
+                                setGradeScore(r.teacher_score ?? '');
+                                setGradeComment(r.teacher_comment || '');
+                              }}
+                              style={{
+                                padding: '5px 10px',
+                                borderRadius: '7px',
+                                border: '1px solid rgba(56,189,248,0.45)',
+                                backgroundColor: 'rgba(2,132,199,0.2)',
+                                color: '#38bdf8',
+                                fontWeight: 'bold',
+                                cursor: 'pointer'
+                              }}
+                            >
+                              Chấm điểm
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', minWidth: 0 }}>
               {/* Guided Experiment Mode Panel */}
               {activeMode === 'guided' && (
-                <div style={{ backgroundColor: '#eff6ff', border: '1.5px solid #93c5fd', borderRadius: '14px', padding: '14px 16px' }}>
-                  <div style={{ fontSize: '14px', fontWeight: '900', color: '#1d4ed8', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <ListChecks size={17} /> Guided Experiment — Quy trình từng bước ({completedSteps.length}/{guidedSteps.length || 3})
+                <div style={{ backgroundColor: 'rgba(30, 58, 138, 0.28)', border: '1px solid rgba(96, 165, 250, 0.35)', borderRadius: '14px', padding: '12px 15px', backdropFilter: 'blur(10px)' }}>
+                  <div style={{ fontSize: '13.5px', fontWeight: '900', color: '#93c5fd', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <ListChecks size={16} /> Guided Experiment — Quy trình từng bước ({completedSteps.length}/{guidedSteps.length || 3})
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '8px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '8px' }}>
                     {(guidedSteps.length > 0
                       ? guidedSteps
                       : [
@@ -476,12 +603,12 @@ export default function LabStudioShell({
                         <div
                           key={idx}
                           style={{
-                            padding: '9px 11px',
+                            padding: '8px 11px',
                             borderRadius: '10px',
-                            backgroundColor: done ? '#dcfce7' : '#ffffff',
-                            border: done ? '1px solid #22c55e' : '1px solid #bfdbfe',
+                            backgroundColor: done ? 'rgba(22, 163, 74, 0.2)' : 'rgba(15, 23, 42, 0.72)',
+                            border: done ? '1px solid rgba(74, 222, 128, 0.5)' : '1px solid rgba(148, 163, 184, 0.2)',
                             fontSize: '12.5px',
-                            color: '#1e293b',
+                            color: '#e2e8f0',
                             display: 'flex',
                             gap: '7px',
                             alignItems: 'flex-start'
@@ -517,10 +644,10 @@ export default function LabStudioShell({
               {activeMode === 'challenge' && (
                 <div
                   style={{
-                    backgroundColor: challengePassed ? '#f0fdf4' : '#fffbeb',
-                    border: `1.5px solid ${challengePassed ? '#22c55e' : '#f59e0b'}`,
+                    backgroundColor: challengePassed ? 'rgba(22, 163, 74, 0.18)' : 'rgba(245, 158, 11, 0.14)',
+                    border: `1px solid ${challengePassed ? 'rgba(74, 222, 128, 0.45)' : 'rgba(251, 191, 36, 0.45)'}`,
                     borderRadius: '14px',
-                    padding: '14px 16px',
+                    padding: '12px 16px',
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
@@ -529,26 +656,26 @@ export default function LabStudioShell({
                   }}
                 >
                   <div>
-                    <div style={{ fontSize: '14px', fontWeight: '900', color: challengePassed ? '#15803d' : '#b45309', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <Trophy size={17} /> Challenge Mode — {challengeConfig?.title || 'Nhiệm vụ Thực hành'}
+                    <div style={{ fontSize: '14px', fontWeight: '900', color: challengePassed ? '#4ade80' : '#fbbf24', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <Trophy size={16} /> Challenge Mode — {challengeConfig?.title || 'Nhiệm vụ Thực hành'}
                     </div>
-                    <div style={{ fontSize: '13px', color: '#334155', marginTop: '4px' }}>
+                    <div style={{ fontSize: '13px', color: '#e2e8f0', marginTop: '3px' }}>
                       {challengeConfig?.goal || 'Điều chỉnh các thông số mô phỏng để đạt đúng yêu cầu khoa học đề ra.'}
                     </div>
                     {challengeConfig?.hint && !challengePassed && (
-                      <div style={{ fontSize: '12px', color: '#92400e', marginTop: '3px' }}>
+                      <div style={{ fontSize: '12px', color: '#fde68a', marginTop: '3px' }}>
                         💡 Gợi ý: {challengeConfig.hint}
                       </div>
                     )}
                   </div>
                   <div
                     style={{
-                      padding: '8px 14px',
-                      borderRadius: '10px',
-                      backgroundColor: challengePassed ? '#16a34a' : '#f59e0b',
+                      padding: '7px 14px',
+                      borderRadius: '999px',
+                      backgroundColor: challengePassed ? '#16a34a' : '#d97706',
                       color: '#ffffff',
                       fontWeight: '900',
-                      fontSize: '13px'
+                      fontSize: '12.5px'
                     }}
                   >
                     {challengePassed ? '🏆 HOÀN THÀNH THỬ THÁCH!' : '🎯 Đang thực hiện...'}
@@ -556,22 +683,22 @@ export default function LabStudioShell({
                 </div>
               )}
 
-              {/* Assessment Mode Panel */}
+              {/* Assessment Mode OR 3D Stage Children */}
               {activeMode === 'assessment' ? (
-                <div style={{ backgroundColor: '#ffffff', borderRadius: '16px', padding: '20px', border: '1px solid #e2e8f0' }}>
+                <div style={glassCard}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '14px' }}>
-                    <h3 style={{ margin: 0, fontSize: '16px', fontWeight: '900', color: accentColor, display: 'flex', alignItems: 'center', gap: '7px' }}>
+                    <h3 style={{ margin: 0, fontSize: '16px', fontWeight: '900', color: '#38bdf8', display: 'flex', alignItems: 'center', gap: '7px' }}>
                       <FileQuestion size={19} /> Assessment — Kiểm Tra Kiến Thức ({topicTitle || title})
                     </h3>
                     {quizSubmitted && quizScore !== null && (
-                      <span style={{ padding: '6px 14px', borderRadius: '999px', backgroundColor: quizScore >= 5 ? '#dcfce7' : '#fee2e2', color: quizScore >= 5 ? '#15803d' : '#b91c1c', fontWeight: '900', fontSize: '13.5px' }}>
+                      <span style={{ padding: '6px 14px', borderRadius: '999px', backgroundColor: quizScore >= 5 ? 'rgba(22,163,74,0.25)' : 'rgba(220,38,38,0.25)', color: quizScore >= 5 ? '#4ade80' : '#f87171', fontWeight: '900', fontSize: '13.5px', border: `1px solid ${quizScore >= 5 ? '#22c55e' : '#ef4444'}` }}>
                         Kết quả: {quizScore} / 10 điểm
                       </span>
                     )}
                   </div>
 
                   {assessmentQuestions.length === 0 ? (
-                    <div style={{ padding: '14px', borderRadius: '10px', backgroundColor: '#f8fafc', color: '#475569', fontSize: '13px' }}>
+                    <div style={{ padding: '14px', borderRadius: '10px', backgroundColor: 'rgba(30,41,59,0.6)', color: '#cbd5e1', fontSize: '13px' }}>
                       Chủ đề này chưa có bộ câu hỏi trắc nghiệm riêng. Bạn có thể ghi nhận số liệu thực hành và nộp kết luận ở phần dưới.
                     </div>
                   ) : (
@@ -579,8 +706,8 @@ export default function LabStudioShell({
                       {assessmentQuestions.map((q, qIdx) => {
                         const chosen = quizAnswers[qIdx];
                         return (
-                          <div key={qIdx} style={{ padding: '14px', borderRadius: '12px', border: '1px solid #e2e8f0', backgroundColor: '#f8fafc' }}>
-                            <div style={{ fontWeight: '800', fontSize: '13.5px', marginBottom: '8px', color: '#0f172a' }}>
+                          <div key={qIdx} style={{ padding: '14px', borderRadius: '12px', border: '1px solid rgba(148,163,184,0.2)', backgroundColor: 'rgba(15,23,42,0.75)' }}>
+                            <div style={{ fontWeight: '800', fontSize: '13.5px', marginBottom: '10px', color: '#f8fafc' }}>
                               Câu {qIdx + 1}: {q.question}
                             </div>
                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '8px' }}>
@@ -603,14 +730,14 @@ export default function LabStudioShell({
                                       padding: '9px 12px',
                                       borderRadius: '9px',
                                       border: isRight
-                                        ? '2px solid #16a34a'
+                                        ? '1.5px solid #22c55e'
                                         : isWrong
-                                          ? '2px solid #dc2626'
+                                          ? '1.5px solid #ef4444'
                                           : isSelected
-                                            ? `2px solid ${accentColor}`
-                                            : '1px solid #cbd5e1',
-                                      backgroundColor: isRight ? '#dcfce7' : isWrong ? '#fee2e2' : isSelected ? '#eff6ff' : '#ffffff',
-                                      color: '#0f172a',
+                                            ? `1.5px solid ${accentColor}`
+                                            : '1px solid rgba(148,163,184,0.24)',
+                                      backgroundColor: isRight ? 'rgba(22,163,74,0.24)' : isWrong ? 'rgba(220,38,38,0.22)' : isSelected ? 'rgba(56,189,248,0.18)' : 'rgba(30,41,59,0.65)',
+                                      color: '#f8fafc',
                                       fontSize: '13px',
                                       fontWeight: isSelected || isRight ? '700' : '500',
                                       cursor: quizSubmitted ? 'default' : 'pointer',
@@ -619,15 +746,15 @@ export default function LabStudioShell({
                                       gap: '6px'
                                     }}
                                   >
-                                    {isRight && <Check size={14} color="#16a34a" />}
-                                    {isWrong && <XCircle size={14} color="#dc2626" />}
+                                    {isRight && <Check size={14} color="#4ade80" />}
+                                    {isWrong && <XCircle size={14} color="#f87171" />}
                                     <span>{opt}</span>
                                   </button>
                                 );
                               })}
                             </div>
                             {quizSubmitted && q.explanation && (
-                              <div style={{ marginTop: '8px', fontSize: '12.5px', color: '#334155', backgroundColor: '#ffffff', padding: '8px 10px', borderRadius: '8px', borderLeft: '3px solid #0284c7' }}>
+                              <div style={{ marginTop: '8px', fontSize: '12.5px', color: '#cbd5e1', backgroundColor: 'rgba(2,132,199,0.14)', padding: '8px 10px', borderRadius: '8px', borderLeft: '3px solid #38bdf8' }}>
                                 <b>Giải thích:</b> {q.explanation}
                               </div>
                             )}
@@ -651,7 +778,7 @@ export default function LabStudioShell({
                               setQuizSubmitted(false);
                               setQuizScore(null);
                             }}
-                            style={{ padding: '9px 16px', borderRadius: '10px', border: '1px solid #cbd5e1', backgroundColor: '#ffffff', color: '#334155', fontWeight: '700', fontSize: '13px', cursor: 'pointer' }}
+                            style={{ padding: '9px 16px', borderRadius: '10px', border: '1px solid rgba(148,163,184,0.3)', backgroundColor: 'rgba(255,255,255,0.06)', color: '#e2e8f0', fontWeight: '700', fontSize: '13px', cursor: 'pointer' }}
                           >
                             Làm lại
                           </button>
@@ -659,7 +786,7 @@ export default function LabStudioShell({
                         <button
                           type="button"
                           onClick={() => setActiveMode('free')}
-                          style={{ padding: '9px 16px', borderRadius: '10px', border: '1px solid #cbd5e1', backgroundColor: '#f8fafc', color: '#0f172a', fontWeight: '700', fontSize: '13px', cursor: 'pointer' }}
+                          style={{ padding: '9px 16px', borderRadius: '10px', border: '1px solid rgba(148,163,184,0.3)', backgroundColor: 'rgba(56,189,248,0.15)', color: '#38bdf8', fontWeight: '700', fontSize: '13px', cursor: 'pointer' }}
                         >
                           Quay lại Mô phỏng 3D
                         </button>
@@ -671,109 +798,176 @@ export default function LabStudioShell({
                 children
               )}
 
-              {/* DATA TABLE & SUBMISSION */}
-              <div style={{ backgroundColor: '#ffffff', borderRadius: '16px', padding: '18px', border: '1px solid #e2e8f0', boxShadow: '0 4px 16px rgba(15,23,42,0.05)' }}>
-                <h3 style={{ margin: '0 0 10px 0', fontSize: '15px', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <Sparkles size={17} color={accentColor} /> Bảng Số Liệu Đo & Nộp Kết Quả Lên Database
-                </h3>
+              {/* PRESENTATION MODE COMPACT FOOTER OR FULL DATA SUBMISSION */}
+              {isPresenting && !showSubmitInPresent ? (
+                <div style={{ display: 'flex', justifyContent: 'center' }}>
+                  <button
+                    type="button"
+                    onClick={() => setShowSubmitInPresent(true)}
+                    style={{
+                      padding: '7px 16px',
+                      borderRadius: '999px',
+                      border: '1px solid rgba(148,163,184,0.25)',
+                      backgroundColor: 'rgba(15,23,42,0.75)',
+                      color: '#cbd5e1',
+                      fontSize: '12px',
+                      fontWeight: '700',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    📝 Mở bảng số liệu & nộp kết quả ({measuredPoints.length} mẫu đo)
+                  </button>
+                </div>
+              ) : (
+                <div style={glassCard}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                    <h3 style={{ margin: 0, fontSize: '15px', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '6px', color: '#f8fafc' }}>
+                      <Sparkles size={17} color="#38bdf8" /> Bảng Số Liệu Đo & Nộp Kết Quả Lên Database
+                    </h3>
+                    {isPresenting && (
+                      <button
+                        type="button"
+                        onClick={() => setShowSubmitInPresent(false)}
+                        style={{ padding: '4px 10px', borderRadius: '8px', border: '1px solid rgba(148,163,184,0.25)', backgroundColor: 'transparent', color: '#94a3b8', fontSize: '12px', cursor: 'pointer' }}
+                      >
+                        Thu gọn
+                      </button>
+                    )}
+                  </div>
 
-                {measuredPoints.length > 0 ? (
-                  <div style={{ overflowX: 'auto', marginBottom: '12px' }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
-                      <thead>
-                        <tr style={{ backgroundColor: '#f8fafc', borderBottom: '2px solid #e2e8f0', textAlign: 'left' }}>
-                          <th style={{ padding: '8px' }}>Lần đo</th>
-                          <th style={{ padding: '8px' }}>Kết quả ghi nhận</th>
-                          <th style={{ padding: '8px', textAlign: 'right' }}>Xóa</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {measuredPoints.map((pt, i) => (
-                          <tr key={pt.id || i} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                            <td style={{ padding: '8px', fontWeight: 'bold' }}>#{i + 1}</td>
-                            <td style={{ padding: '8px' }}>{pt.label}</td>
-                            <td style={{ padding: '8px', textAlign: 'right' }}>
-                              <button
-                                type="button"
-                                onClick={() => onRemoveMeasuredPoint && onRemoveMeasuredPoint(pt.id)}
-                                style={{ border: 'none', background: 'transparent', color: '#ef4444', cursor: 'pointer' }}
-                              >
-                                <Trash2 size={14} />
-                              </button>
-                            </td>
+                  {measuredPoints.length > 0 ? (
+                    <div style={{ overflowX: 'auto', marginBottom: '12px' }}>
+                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', color: '#e2e8f0' }}>
+                        <thead>
+                          <tr style={{ backgroundColor: 'rgba(30,41,59,0.75)', borderBottom: '1px solid rgba(148,163,184,0.2)', textAlign: 'left' }}>
+                            <th style={{ padding: '8px' }}>Lần đo</th>
+                            <th style={{ padding: '8px' }}>Kết quả ghi nhận</th>
+                            <th style={{ padding: '8px', textAlign: 'right' }}>Xóa</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                ) : (
-                  <div style={{ padding: '10px', borderRadius: '8px', backgroundColor: '#f8fafc', border: '1px dashed #cbd5e1', fontSize: '12.5px', color: '#64748b', marginBottom: '12px' }}>
-                    Bấm nút <b>Ghi số liệu đo</b> khi đang chạy mô phỏng 3D để lưu kết quả vào bảng này.
-                  </div>
-                )}
+                        </thead>
+                        <tbody>
+                          {measuredPoints.map((pt, i) => (
+                            <tr key={pt.id || i} style={{ borderBottom: '1px solid rgba(148,163,184,0.12)' }}>
+                              <td style={{ padding: '8px', fontWeight: 'bold', color: '#38bdf8' }}>#{i + 1}</td>
+                              <td style={{ padding: '8px' }}>{pt.label}</td>
+                              <td style={{ padding: '8px', textAlign: 'right' }}>
+                                <button
+                                  type="button"
+                                  onClick={() => onRemoveMeasuredPoint && onRemoveMeasuredPoint(pt.id)}
+                                  style={{ border: 'none', background: 'transparent', color: '#f87171', cursor: 'pointer' }}
+                                >
+                                  <Trash2 size={14} />
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : (
+                    <div style={{ padding: '10px 12px', borderRadius: '9px', backgroundColor: 'rgba(30,41,59,0.55)', border: '1px dashed rgba(148,163,184,0.28)', fontSize: '12.5px', color: '#94a3b8', marginBottom: '12px' }}>
+                      Bấm nút <b style={{ color: '#e2e8f0' }}>Ghi số liệu đo</b> khi đang chạy mô phỏng 3D để lưu kết quả vào bảng này.
+                    </div>
+                  )}
 
-                <form onSubmit={handleSubmit} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '10px' }}>
-                  <input value={studentName} onChange={(e) => setStudentName(e.target.value)} placeholder="Họ và tên học sinh (*)" style={inpStyle} required />
-                  <input value={studentClass} onChange={(e) => setStudentClass(e.target.value)} placeholder="Lớp (*) VD: 11A01" style={inpStyle} required />
-                  <textarea value={conclusion} onChange={(e) => setConclusion(e.target.value)} rows={2} placeholder="Nhận xét / Kết luận rút ra từ thí nghiệm..." style={{ ...inpStyle, gridColumn: '1 / -1' }} />
-                  <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-                    <span style={{ fontSize: '12px', color: '#64748b' }}>
-                      {quizScore !== null ? `✅ Kèm điểm Assessment: ${quizScore}/10` : 'Mẹo: Hoàn thành tab Assessment để tự động lưu điểm trắc nghiệm.'}
-                    </span>
-                    <button
-                      type="submit"
-                      disabled={submitting}
-                      style={{
-                        padding: '9px 20px',
-                        borderRadius: '10px',
-                        border: 'none',
-                        backgroundColor: '#16a34a',
-                        color: '#ffffff',
-                        fontWeight: '800',
-                        fontSize: '13.5px',
-                        cursor: 'pointer',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '6px'
-                      }}
-                    >
-                      <CheckCircle2 size={17} /> {submitting ? 'Đang lưu...' : 'Nộp Kết Quả Lên Database'}
-                    </button>
-                  </div>
-                </form>
-              </div>
+                  <form onSubmit={handleSubmit} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '10px' }}>
+                    <input value={studentName} onChange={(e) => setStudentName(e.target.value)} placeholder="Họ và tên học sinh (*)" style={inpStyle} required />
+                    <input value={studentClass} onChange={(e) => setStudentClass(e.target.value)} placeholder="Lớp (*) VD: 11A01" style={inpStyle} required />
+                    <textarea value={conclusion} onChange={(e) => setConclusion(e.target.value)} rows={2} placeholder="Nhận xét / Kết luận rút ra từ thí nghiệm..." style={{ ...inpStyle, gridColumn: '1 / -1' }} />
+                    <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                      <span style={{ fontSize: '12px', color: '#94a3b8' }}>
+                        {quizScore !== null ? `✅ Kèm điểm Assessment: ${quizScore}/10` : 'Mẹo: Hoàn thành tab Đánh giá (Assessment) để tự động lưu điểm trắc nghiệm.'}
+                      </span>
+                      <button
+                        type="submit"
+                        disabled={submitting}
+                        style={{
+                          padding: '9px 20px',
+                          borderRadius: '10px',
+                          border: 'none',
+                          backgroundColor: '#16a34a',
+                          color: '#ffffff',
+                          fontWeight: '800',
+                          fontSize: '13.5px',
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '6px'
+                        }}
+                      >
+                        <CheckCircle2 size={17} /> {submitting ? 'Đang lưu...' : 'Nộp Kết Quả Lên Database'}
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              )}
+            </div>
+          )}
+        </main>
+
+        {gradingRow && (
+          <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(2,6,23,0.72)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100, padding: '16px' }}>
+            <div style={{ width: '100%', maxWidth: '480px', backgroundColor: '#0f172a', border: '1px solid rgba(148,163,184,0.28)', borderRadius: '16px', padding: '20px', color: '#f8fafc' }}>
+              <h3 style={{ marginTop: 0 }}>
+                Chấm điểm: {gradingRow.student_name} ({gradingRow.student_class})
+              </h3>
+              <p style={{ fontSize: '13px', color: '#cbd5e1' }}>
+                <b>Kết luận:</b> {gradingRow.student_conclusion || '(Không có)'}
+              </p>
+              <form onSubmit={handleSaveGrade} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <input type="number" step="0.5" min="0" max="10" value={gradeScore} onChange={(e) => setGradeScore(e.target.value)} placeholder="Điểm (0-10)" style={inpStyle} />
+                <textarea value={gradeComment} onChange={(e) => setGradeComment(e.target.value)} rows={2} placeholder="Nhận xét của Giáo viên..." style={inpStyle} />
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                  <button type="button" onClick={() => setGradingRow(null)} style={{ padding: '8px 14px', borderRadius: '8px', border: '1px solid rgba(148,163,184,0.3)', backgroundColor: 'transparent', color: '#cbd5e1', cursor: 'pointer' }}>
+                    Đóng
+                  </button>
+                  <button type="submit" style={{ padding: '8px 14px', borderRadius: '8px', border: 'none', backgroundColor: '#16a34a', color: '#ffffff', fontWeight: 'bold', cursor: 'pointer' }}>
+                    Lưu điểm
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
         )}
-      </main>
-
-      {gradingRow && (
-        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15,23,42,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100, padding: '16px' }}>
-          <div style={{ width: '100%', maxWidth: '480px', backgroundColor: '#ffffff', borderRadius: '16px', padding: '20px' }}>
-            <h3 style={{ marginTop: 0 }}>
-              Chấm điểm: {gradingRow.student_name} ({gradingRow.student_class})
-            </h3>
-            <p style={{ fontSize: '13px', color: '#334155' }}>
-              <b>Kết luận:</b> {gradingRow.student_conclusion || '(Không có)'}
-            </p>
-            <form onSubmit={handleSaveGrade} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              <input type="number" step="0.5" min="0" max="10" value={gradeScore} onChange={(e) => setGradeScore(e.target.value)} placeholder="Điểm (0-10)" style={inpStyle} />
-              <textarea value={gradeComment} onChange={(e) => setGradeComment(e.target.value)} rows={2} placeholder="Nhận xét của Giáo viên..." style={inpStyle} />
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-                <button type="button" onClick={() => setGradingRow(null)} style={{ padding: '8px 14px', borderRadius: '8px', border: 'none', backgroundColor: '#64748b', color: '#ffffff', cursor: 'pointer' }}>
-                  Đóng
-                </button>
-                <button type="submit" style={{ padding: '8px 14px', borderRadius: '8px', border: 'none', backgroundColor: '#16a34a', color: '#ffffff', fontWeight: 'bold', cursor: 'pointer' }}>
-                  Lưu điểm
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-    </div>
+      </div>
+    </LabPresentationContext.Provider>
   );
 }
 
-const inpStyle = { width: '100%', padding: '8px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', boxSizing: 'border-box' };
-const statCard = { backgroundColor: '#ffffff', borderRadius: '14px', padding: '14px 16px', border: '1px solid #e2e8f0' };
+const glassCard = {
+  backgroundColor: 'rgba(15, 23, 42, 0.78)',
+  backdropFilter: 'blur(12px)',
+  borderRadius: '16px',
+  padding: '18px',
+  border: '1px solid rgba(148, 163, 184, 0.18)',
+  boxShadow: '0 8px 28px rgba(0, 0, 0, 0.28)'
+};
+const statCard = {
+  backgroundColor: 'rgba(15, 23, 42, 0.78)',
+  backdropFilter: 'blur(12px)',
+  borderRadius: '14px',
+  padding: '14px 16px',
+  border: '1px solid rgba(148, 163, 184, 0.18)'
+};
+const inpStyle = {
+  width: '100%',
+  padding: '9px 11px',
+  borderRadius: '9px',
+  border: '1px solid rgba(148, 163, 184, 0.25)',
+  backgroundColor: 'rgba(2, 6, 23, 0.65)',
+  color: '#f8fafc',
+  fontSize: '13px',
+  boxSizing: 'border-box'
+};
+const topIconBtn = (bg, color) => ({
+  width: '34px',
+  height: '32px',
+  borderRadius: '9px',
+  border: '1px solid rgba(148,163,184,0.22)',
+  backgroundColor: bg,
+  color,
+  cursor: 'pointer',
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center'
+});

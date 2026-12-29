@@ -16,7 +16,7 @@ import {
   Gauge,
   Sigma
 } from 'lucide-react';
-import LabStudioShell from '../components/LabStudioShell';
+import LabStudioShell, { useLabPresentation } from '../components/LabStudioShell';
 import UniversalThreeEngine from '../components/UniversalThreeEngine';
 import { physicsSceneBuilder, computePhysicsMetrics } from '../lab3d/physicsSceneBuilder';
 import { playClickSound, playSuccessSound } from '../utils/labSoundEffects';
@@ -342,6 +342,278 @@ function PhysicsGraph({ topic, params, metrics }) {
   );
 }
 
+function PhysicsStageContent({
+  topic,
+  setTopic,
+  sceneParams,
+  metrics,
+  currentTopicMeta,
+  renderGauges,
+  isPlaying,
+  setIsPlaying,
+  handleRecord,
+  markStep,
+  controlsProps
+}) {
+  const { isPresenting } = useLabPresentation();
+  const {
+    angleDeg, setAngleDeg, mass, setMass, friction, setFriction,
+    v0, setV0, launchAngle, setLaunchAngle, h0, setH0,
+    oscType, setOscType, length, setLength, springK, setSpringK, amplitude, setAmplitude,
+    waveAmp, setWaveAmp, waveFreq, setWaveFreq, waveSpeed, setWaveSpeed,
+    voltage, setVoltage, resistance, setResistance, r1, setR1, r2, setR2,
+    circuitType, setCircuitType, switchOn, setSwitchOn,
+    incidentAngle, setIncidentAngle, refractiveIndex, setRefractiveIndex,
+    lensType, setLensType, objectDist, setObjectDist, focalLength, setFocalLength,
+    magCurrent, setMagCurrent, coilTurns, setCoilTurns, coilLen, setCoilLen
+  } = controlsProps;
+
+  return (
+    <>
+      {/* 9 Topic Selector Tabs */}
+      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', backgroundColor: 'rgba(15, 23, 42, 0.78)', backdropFilter: 'blur(12px)', padding: '10px 12px', borderRadius: '14px', border: '1px solid rgba(148, 163, 184, 0.18)' }}>
+        {PHYSICS_TOPICS.map((t) => {
+          const IconComp = t.icon;
+          const active = topic === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => {
+                playClickSound();
+                setTopic(t.id);
+              }}
+              style={tabBtn(active, t.color)}
+            >
+              <IconComp size={14} /> {t.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Main 3D Stage + Controls */}
+      <div style={{ backgroundColor: 'rgba(15, 23, 42, 0.78)', backdropFilter: 'blur(12px)', borderRadius: '16px', padding: isPresenting ? '12px' : '16px', border: '1px solid rgba(148, 163, 184, 0.18)', display: 'flex', flexDirection: 'column', gap: '14px', boxShadow: '0 10px 30px rgba(0,0,0,0.32)' }}>
+        <UniversalThreeEngine
+          sceneBuilder={physicsSceneBuilder}
+          sceneType={topic}
+          params={sceneParams}
+          height={isPresenting ? '66vh' : '500px'}
+          enableBloom={true}
+          showCallouts={true}
+        />
+
+        {/* Digital Measuring Instruments */}
+        <div>
+          <div style={{ fontSize: '12px', fontWeight: '800', color: '#94a3b8', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <Gauge size={15} color="#38bdf8" /> Thiết bị đo trực tiếp (Digital Instruments)
+          </div>
+          {renderGauges()}
+        </div>
+
+        {/* Formula + Live Graph Split */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '12px', alignItems: 'stretch' }}>
+          <div style={{ backgroundColor: 'rgba(2, 6, 23, 0.65)', borderRadius: '12px', padding: '12px 14px', border: '1px solid rgba(148, 163, 184, 0.2)', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+            <div style={{ fontSize: '12.5px', fontWeight: '900', color: '#38bdf8', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
+              <Sigma size={15} /> Công thức Vật lí chuẩn SGK
+            </div>
+            <div style={{ fontFamily: 'ui-monospace, Consolas, monospace', fontSize: '13.5px', fontWeight: '800', color: '#f8fafc', lineHeight: '1.6', backgroundColor: 'rgba(15, 23, 42, 0.85)', padding: '10px', borderRadius: '8px', border: '1px solid rgba(56, 189, 248, 0.2)' }}>
+              {currentTopicMeta.formula}
+            </div>
+          </div>
+          <PhysicsGraph topic={topic} params={sceneParams} metrics={metrics} />
+        </div>
+
+        {/* Controls per Topic */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '12px', alignItems: 'end', paddingTop: '8px', borderTop: '1px dashed rgba(148, 163, 184, 0.2)' }}>
+          {topic === 'mechanics' && (
+            <>
+              <div>
+                <label style={lbl}>Góc nghiêng α: <b style={{ color: '#38bdf8' }}>{angleDeg}°</b></label>
+                <input type="range" min="10" max="55" step="1" value={angleDeg} onChange={(e) => { setAngleDeg(Number(e.target.value)); markStep(1); }} style={{ width: '100%', accentColor: '#38bdf8' }} />
+              </div>
+              <div>
+                <label style={lbl}>Khối lượng m: <b style={{ color: '#38bdf8' }}>{mass} kg</b></label>
+                <input type="range" min="0.5" max="10" step="0.5" value={mass} onChange={(e) => { setMass(Number(e.target.value)); markStep(1); }} style={{ width: '100%', accentColor: '#38bdf8' }} />
+              </div>
+              <div>
+                <label style={lbl}>Hệ số ma sát μ: <b style={{ color: '#38bdf8' }}>{friction}</b></label>
+                <input type="range" min="0" max="1.0" step="0.05" value={friction} onChange={(e) => { setFriction(Number(e.target.value)); markStep(1); }} style={{ width: '100%', accentColor: '#38bdf8' }} />
+              </div>
+            </>
+          )}
+
+          {topic === 'motion' && (
+            <>
+              <div>
+                <label style={lbl}>Vận tốc ban đầu v₀: <b style={{ color: '#38bdf8' }}>{v0} m/s</b></label>
+                <input type="range" min="5" max="30" step="1" value={v0} onChange={(e) => { setV0(Number(e.target.value)); markStep(1); }} style={{ width: '100%', accentColor: '#38bdf8' }} />
+              </div>
+              <div>
+                <label style={lbl}>Góc ném α: <b style={{ color: '#38bdf8' }}>{launchAngle}°</b></label>
+                <input type="range" min="15" max="75" step="1" value={launchAngle} onChange={(e) => { setLaunchAngle(Number(e.target.value)); markStep(1); }} style={{ width: '100%', accentColor: '#38bdf8' }} />
+              </div>
+              <div>
+                <label style={lbl}>Độ cao ban đầu h₀: <b style={{ color: '#38bdf8' }}>{h0} m</b></label>
+                <input type="range" min="0" max="10" step="0.5" value={h0} onChange={(e) => { setH0(Number(e.target.value)); markStep(1); }} style={{ width: '100%', accentColor: '#38bdf8' }} />
+              </div>
+            </>
+          )}
+
+          {topic === 'oscillation' && (
+            <>
+              <div>
+                <label style={lbl}>Hệ dao động</label>
+                <select value={oscType} onChange={(e) => { setOscType(e.target.value); markStep(1); }} style={selStyle}>
+                  <option value="pendulum">Con lắc đơn</option>
+                  <option value="spring">Con lắc lò xo</option>
+                </select>
+              </div>
+              {oscType === 'pendulum' ? (
+                <div>
+                  <label style={lbl}>Chiều dài dây l: <b style={{ color: '#38bdf8' }}>{length} m</b></label>
+                  <input type="range" min="0.4" max="2.0" step="0.1" value={length} onChange={(e) => { setLength(Number(e.target.value)); markStep(1); }} style={{ width: '100%', accentColor: '#38bdf8' }} />
+                </div>
+              ) : (
+                <>
+                  <div>
+                    <label style={lbl}>Độ cứng k: <b style={{ color: '#38bdf8' }}>{springK} N/m</b></label>
+                    <input type="range" min="5" max="60" step="1" value={springK} onChange={(e) => { setSpringK(Number(e.target.value)); markStep(1); }} style={{ width: '100%', accentColor: '#38bdf8' }} />
+                  </div>
+                  <div>
+                    <label style={lbl}>Khối lượng m: <b style={{ color: '#38bdf8' }}>{mass} kg</b></label>
+                    <input type="range" min="0.2" max="3.0" step="0.1" value={mass} onChange={(e) => { setMass(Number(e.target.value)); markStep(1); }} style={{ width: '100%', accentColor: '#38bdf8' }} />
+                  </div>
+                </>
+              )}
+              <div>
+                <label style={lbl}>Biên độ: <b style={{ color: '#38bdf8' }}>{amplitude}°</b></label>
+                <input type="range" min="5" max="35" step="1" value={amplitude} onChange={(e) => { setAmplitude(Number(e.target.value)); markStep(1); }} style={{ width: '100%', accentColor: '#38bdf8' }} />
+              </div>
+            </>
+          )}
+
+          {topic === 'waves' && (
+            <>
+              <div>
+                <label style={lbl}>Biên độ sóng A: <b style={{ color: '#38bdf8' }}>{waveAmp} m</b></label>
+                <input type="range" min="0.15" max="0.8" step="0.05" value={waveAmp} onChange={(e) => { setWaveAmp(Number(e.target.value)); markStep(1); }} style={{ width: '100%', accentColor: '#38bdf8' }} />
+              </div>
+              <div>
+                <label style={lbl}>Tần số f: <b style={{ color: '#38bdf8' }}>{waveFreq} Hz</b></label>
+                <input type="range" min="0.5" max="5.0" step="0.25" value={waveFreq} onChange={(e) => { setWaveFreq(Number(e.target.value)); markStep(1); }} style={{ width: '100%', accentColor: '#38bdf8' }} />
+              </div>
+              <div>
+                <label style={lbl}>Tốc độ truyền v: <b style={{ color: '#38bdf8' }}>{waveSpeed} m/s</b></label>
+                <input type="range" min="1.0" max="10.0" step="0.5" value={waveSpeed} onChange={(e) => { setWaveSpeed(Number(e.target.value)); markStep(1); }} style={{ width: '100%', accentColor: '#38bdf8' }} />
+              </div>
+            </>
+          )}
+
+          {topic === 'circuit' && (
+            <>
+              <div>
+                <label style={lbl}>Kiểu mắc mạch</label>
+                <select value={circuitType} onChange={(e) => { setCircuitType(e.target.value); markStep(1); }} style={selStyle}>
+                  <option value="series">Mắc Nối Tiếp</option>
+                  <option value="parallel">Mắc Song Song</option>
+                </select>
+              </div>
+              <div>
+                <label style={lbl}>Nguồn U: <b style={{ color: '#38bdf8' }}>{voltage} V</b></label>
+                <input type="range" min="3" max="24" step="1" value={voltage} onChange={(e) => { setVoltage(Number(e.target.value)); markStep(1); }} style={{ width: '100%', accentColor: '#38bdf8' }} />
+              </div>
+              <div>
+                <label style={lbl}>R1: <b style={{ color: '#38bdf8' }}>{r1} Ω</b> | R2: <b style={{ color: '#38bdf8' }}>{r2} Ω</b></label>
+                <div style={{ display: 'flex', gap: '6px' }}>
+                  <input type="range" min="2" max="40" step="1" value={r1} onChange={(e) => { setR1(Number(e.target.value)); markStep(1); }} style={{ width: '50%', accentColor: '#38bdf8' }} />
+                  <input type="range" min="2" max="40" step="1" value={r2} onChange={(e) => { setR2(Number(e.target.value)); markStep(1); }} style={{ width: '50%', accentColor: '#38bdf8' }} />
+                </div>
+              </div>
+              <button type="button" onClick={() => { playClickSound(); setSwitchOn((s) => !s); markStep(1); }} style={actBtn(switchOn ? '#16a34a' : '#dc2626')}>
+                Công tắc K: {switchOn ? 'ĐÓNG' : 'NGẮT'}
+              </button>
+            </>
+          )}
+
+          {topic === 'ohm' && (
+            <>
+              <div>
+                <label style={lbl}>Hiệu điện thế U: <b style={{ color: '#38bdf8' }}>{voltage} V</b></label>
+                <input type="range" min="1" max="24" step="1" value={voltage} onChange={(e) => { setVoltage(Number(e.target.value)); markStep(1); }} style={{ width: '100%', accentColor: '#38bdf8' }} />
+              </div>
+              <div>
+                <label style={lbl}>Điện trở R: <b style={{ color: '#38bdf8' }}>{resistance} Ω</b></label>
+                <input type="range" min="2" max="50" step="1" value={resistance} onChange={(e) => { setResistance(Number(e.target.value)); markStep(1); }} style={{ width: '100%', accentColor: '#38bdf8' }} />
+              </div>
+            </>
+          )}
+
+          {topic === 'optics_prism' && (
+            <>
+              <div>
+                <label style={lbl}>Góc tới i: <b style={{ color: '#38bdf8' }}>{incidentAngle}°</b></label>
+                <input type="range" min="15" max="75" step="1" value={incidentAngle} onChange={(e) => { setIncidentAngle(Number(e.target.value)); markStep(1); }} style={{ width: '100%', accentColor: '#38bdf8' }} />
+              </div>
+              <div>
+                <label style={lbl}>Chiết suất n (Đỏ): <b style={{ color: '#38bdf8' }}>{refractiveIndex}</b></label>
+                <input type="range" min="1.33" max="1.75" step="0.01" value={refractiveIndex} onChange={(e) => { setRefractiveIndex(Number(e.target.value)); markStep(1); }} style={{ width: '100%', accentColor: '#38bdf8' }} />
+              </div>
+            </>
+          )}
+
+          {topic === 'lens' && (
+            <>
+              <div>
+                <label style={lbl}>Loại thấu kính</label>
+                <select value={lensType} onChange={(e) => { setLensType(e.target.value); markStep(1); }} style={selStyle}>
+                  <option value="converging">Thấu kính Hội tụ</option>
+                  <option value="diverging">Thấu kính Phân kì</option>
+                </select>
+              </div>
+              <div>
+                <label style={lbl}>Khoảng cách vật d: <b style={{ color: '#38bdf8' }}>{objectDist} m</b></label>
+                <input type="range" min="0.5" max="3.0" step="0.1" value={objectDist} onChange={(e) => { setObjectDist(Number(e.target.value)); markStep(1); }} style={{ width: '100%', accentColor: '#38bdf8' }} />
+              </div>
+              <div>
+                <label style={lbl}>Tiêu cự |f|: <b style={{ color: '#38bdf8' }}>{focalLength} m</b></label>
+                <input type="range" min="0.6" max="2.0" step="0.1" value={focalLength} onChange={(e) => { setFocalLength(Number(e.target.value)); markStep(1); }} style={{ width: '100%', accentColor: '#38bdf8' }} />
+              </div>
+            </>
+          )}
+
+          {topic === 'magnetic' && (
+            <>
+              <div>
+                <label style={lbl}>Dòng điện I: <b style={{ color: '#38bdf8' }}>{magCurrent} A</b></label>
+                <input type="range" min="0.5" max="5.0" step="0.25" value={magCurrent} onChange={(e) => { setMagCurrent(Number(e.target.value)); markStep(1); }} style={{ width: '100%', accentColor: '#38bdf8' }} />
+              </div>
+              <div>
+                <label style={lbl}>Số vòng dây N: <b style={{ color: '#38bdf8' }}>{coilTurns}</b></label>
+                <input type="range" min="100" max="1200" step="50" value={coilTurns} onChange={(e) => { setCoilTurns(Number(e.target.value)); markStep(1); }} style={{ width: '100%', accentColor: '#38bdf8' }} />
+              </div>
+              <div>
+                <label style={lbl}>Chiều dài ống dây L: <b style={{ color: '#38bdf8' }}>{coilLen} m</b></label>
+                <input type="range" min="0.1" max="0.5" step="0.05" value={coilLen} onChange={(e) => { setCoilLen(Number(e.target.value)); markStep(1); }} style={{ width: '100%', accentColor: '#38bdf8' }} />
+              </div>
+            </>
+          )}
+
+          <div style={{ display: 'flex', gap: '8px' }}>
+            {['mechanics', 'motion', 'oscillation', 'waves'].includes(topic) && (
+              <button type="button" onClick={() => { playClickSound(); setIsPlaying((p) => !p); }} style={actBtn('#0284c7')}>
+                {isPlaying ? <><Pause size={14} /> Dừng</> : <><Play size={14} /> Chạy</>}
+              </button>
+            )}
+            <button type="button" onClick={handleRecord} style={{ ...actBtn('#16a34a'), flex: 1 }}>
+              <Save size={14} /> Ghi số liệu đo
+            </button>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
 export default function PhysicsVirtualLab() {
   const [searchParams] = useSearchParams();
   const initialTopic = searchParams.get('topic');
@@ -619,257 +891,41 @@ export default function PhysicsVirtualLab() {
       topicKey={topic}
       topicTitle={`Vật lí — ${currentTopicMeta.label}`}
     >
-      {/* 9 Topic Selector Tabs */}
-      <div style={{ display: 'flex', gap: '7px', flexWrap: 'wrap', backgroundColor: '#ffffff', padding: '12px 14px', borderRadius: '14px', border: '1px solid #e2e8f0' }}>
-        {PHYSICS_TOPICS.map((t) => {
-          const IconComp = t.icon;
-          const active = topic === t.id;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => {
-                playClickSound();
-                setTopic(t.id);
-              }}
-              style={tabBtn(active, t.color)}
-            >
-              <IconComp size={14} /> {t.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Main 3D Stage + Controls */}
-      <div style={{ backgroundColor: '#ffffff', borderRadius: '16px', padding: '16px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-        <UniversalThreeEngine
-          sceneBuilder={physicsSceneBuilder}
-          sceneType={topic}
-          params={sceneParams}
-          height="420px"
-          enableBloom={true}
-          showCallouts={true}
-        />
-
-        {/* Digital Measuring Instruments */}
-        <div>
-          <div style={{ fontSize: '12.5px', fontWeight: '800', color: '#334155', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <Gauge size={15} color={currentTopicMeta.color} /> Thiết bị đo trực tiếp (Digital Instruments)
-          </div>
-          {renderGauges()}
-        </div>
-
-        {/* Formula + Live Graph Split */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '12px', alignItems: 'stretch' }}>
-          <div style={{ backgroundColor: '#f8fafc', borderRadius: '12px', padding: '12px 14px', border: '1px solid #cbd5e1', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-            <div style={{ fontSize: '12.5px', fontWeight: '900', color: currentTopicMeta.color, display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
-              <Sigma size={15} /> Công thức Vật lí chuẩn SGK
-            </div>
-            <div style={{ fontFamily: 'ui-monospace, Consolas, monospace', fontSize: '13px', fontWeight: '800', color: '#0f172a', lineHeight: '1.6', backgroundColor: '#ffffff', padding: '10px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-              {currentTopicMeta.formula}
-            </div>
-          </div>
-          <PhysicsGraph topic={topic} params={sceneParams} metrics={metrics} />
-        </div>
-
-        {/* Controls per Topic */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '12px', alignItems: 'end', paddingTop: '6px', borderTop: '1px dashed #e2e8f0' }}>
-          {topic === 'mechanics' && (
-            <>
-              <div>
-                <label style={lbl}>Góc nghiêng α: <b>{angleDeg}°</b></label>
-                <input type="range" min="10" max="55" step="1" value={angleDeg} onChange={(e) => { setAngleDeg(Number(e.target.value)); markStep(1); }} style={{ width: '100%' }} />
-              </div>
-              <div>
-                <label style={lbl}>Khối lượng m: <b>{mass} kg</b></label>
-                <input type="range" min="0.5" max="10" step="0.5" value={mass} onChange={(e) => { setMass(Number(e.target.value)); markStep(1); }} style={{ width: '100%' }} />
-              </div>
-              <div>
-                <label style={lbl}>Hệ số ma sát μ: <b>{friction}</b></label>
-                <input type="range" min="0" max="1.0" step="0.05" value={friction} onChange={(e) => { setFriction(Number(e.target.value)); markStep(1); }} style={{ width: '100%' }} />
-              </div>
-            </>
-          )}
-
-          {topic === 'motion' && (
-            <>
-              <div>
-                <label style={lbl}>Vận tốc ban đầu v₀: <b>{v0} m/s</b></label>
-                <input type="range" min="5" max="30" step="1" value={v0} onChange={(e) => { setV0(Number(e.target.value)); markStep(1); }} style={{ width: '100%' }} />
-              </div>
-              <div>
-                <label style={lbl}>Góc ném α: <b>{launchAngle}°</b></label>
-                <input type="range" min="15" max="75" step="1" value={launchAngle} onChange={(e) => { setLaunchAngle(Number(e.target.value)); markStep(1); }} style={{ width: '100%' }} />
-              </div>
-              <div>
-                <label style={lbl}>Độ cao ban đầu h₀: <b>{h0} m</b></label>
-                <input type="range" min="0" max="10" step="0.5" value={h0} onChange={(e) => { setH0(Number(e.target.value)); markStep(1); }} style={{ width: '100%' }} />
-              </div>
-            </>
-          )}
-
-          {topic === 'oscillation' && (
-            <>
-              <div>
-                <label style={lbl}>Hệ dao động</label>
-                <select value={oscType} onChange={(e) => { setOscType(e.target.value); markStep(1); }} style={selStyle}>
-                  <option value="pendulum">Con lắc đơn</option>
-                  <option value="spring">Con lắc lò xo</option>
-                </select>
-              </div>
-              {oscType === 'pendulum' ? (
-                <div>
-                  <label style={lbl}>Chiều dài dây l: <b>{length} m</b></label>
-                  <input type="range" min="0.4" max="2.0" step="0.1" value={length} onChange={(e) => { setLength(Number(e.target.value)); markStep(1); }} style={{ width: '100%' }} />
-                </div>
-              ) : (
-                <>
-                  <div>
-                    <label style={lbl}>Độ cứng k: <b>{springK} N/m</b></label>
-                    <input type="range" min="5" max="60" step="1" value={springK} onChange={(e) => { setSpringK(Number(e.target.value)); markStep(1); }} style={{ width: '100%' }} />
-                  </div>
-                  <div>
-                    <label style={lbl}>Khối lượng m: <b>{mass} kg</b></label>
-                    <input type="range" min="0.2" max="3.0" step="0.1" value={mass} onChange={(e) => { setMass(Number(e.target.value)); markStep(1); }} style={{ width: '100%' }} />
-                  </div>
-                </>
-              )}
-              <div>
-                <label style={lbl}>Biên độ: <b>{amplitude}°</b></label>
-                <input type="range" min="5" max="35" step="1" value={amplitude} onChange={(e) => { setAmplitude(Number(e.target.value)); markStep(1); }} style={{ width: '100%' }} />
-              </div>
-            </>
-          )}
-
-          {topic === 'waves' && (
-            <>
-              <div>
-                <label style={lbl}>Biên độ sóng A: <b>{waveAmp} m</b></label>
-                <input type="range" min="0.15" max="0.8" step="0.05" value={waveAmp} onChange={(e) => { setWaveAmp(Number(e.target.value)); markStep(1); }} style={{ width: '100%' }} />
-              </div>
-              <div>
-                <label style={lbl}>Tần số f: <b>{waveFreq} Hz</b></label>
-                <input type="range" min="0.5" max="5.0" step="0.25" value={waveFreq} onChange={(e) => { setWaveFreq(Number(e.target.value)); markStep(1); }} style={{ width: '100%' }} />
-              </div>
-              <div>
-                <label style={lbl}>Tốc độ truyền v: <b>{waveSpeed} m/s</b></label>
-                <input type="range" min="1.0" max="10.0" step="0.5" value={waveSpeed} onChange={(e) => { setWaveSpeed(Number(e.target.value)); markStep(1); }} style={{ width: '100%' }} />
-              </div>
-            </>
-          )}
-
-          {topic === 'circuit' && (
-            <>
-              <div>
-                <label style={lbl}>Kiểu mắc mạch</label>
-                <select value={circuitType} onChange={(e) => { setCircuitType(e.target.value); markStep(1); }} style={selStyle}>
-                  <option value="series">Mắc Nối Tiếp</option>
-                  <option value="parallel">Mắc Song Song</option>
-                </select>
-              </div>
-              <div>
-                <label style={lbl}>Nguồn U: <b>{voltage} V</b></label>
-                <input type="range" min="3" max="24" step="1" value={voltage} onChange={(e) => { setVoltage(Number(e.target.value)); markStep(1); }} style={{ width: '100%' }} />
-              </div>
-              <div>
-                <label style={lbl}>R1: <b>{r1} Ω</b> | R2: <b>{r2} Ω</b></label>
-                <div style={{ display: 'flex', gap: '6px' }}>
-                  <input type="range" min="2" max="40" step="1" value={r1} onChange={(e) => { setR1(Number(e.target.value)); markStep(1); }} style={{ width: '50%' }} />
-                  <input type="range" min="2" max="40" step="1" value={r2} onChange={(e) => { setR2(Number(e.target.value)); markStep(1); }} style={{ width: '50%' }} />
-                </div>
-              </div>
-              <button type="button" onClick={() => { playClickSound(); setSwitchOn((s) => !s); markStep(1); }} style={actBtn(switchOn ? '#16a34a' : '#dc2626')}>
-                Công tắc K: {switchOn ? 'ĐÓNG' : 'NGẮT'}
-              </button>
-            </>
-          )}
-
-          {topic === 'ohm' && (
-            <>
-              <div>
-                <label style={lbl}>Hiệu điện thế U: <b>{voltage} V</b></label>
-                <input type="range" min="1" max="24" step="1" value={voltage} onChange={(e) => { setVoltage(Number(e.target.value)); markStep(1); }} style={{ width: '100%' }} />
-              </div>
-              <div>
-                <label style={lbl}>Điện trở R: <b>{resistance} Ω</b></label>
-                <input type="range" min="2" max="50" step="1" value={resistance} onChange={(e) => { setResistance(Number(e.target.value)); markStep(1); }} style={{ width: '100%' }} />
-              </div>
-            </>
-          )}
-
-          {topic === 'optics_prism' && (
-            <>
-              <div>
-                <label style={lbl}>Góc tới i: <b>{incidentAngle}°</b></label>
-                <input type="range" min="15" max="75" step="1" value={incidentAngle} onChange={(e) => { setIncidentAngle(Number(e.target.value)); markStep(1); }} style={{ width: '100%' }} />
-              </div>
-              <div>
-                <label style={lbl}>Chiết suất n (Đỏ): <b>{refractiveIndex}</b></label>
-                <input type="range" min="1.33" max="1.75" step="0.01" value={refractiveIndex} onChange={(e) => { setRefractiveIndex(Number(e.target.value)); markStep(1); }} style={{ width: '100%' }} />
-              </div>
-            </>
-          )}
-
-          {topic === 'lens' && (
-            <>
-              <div>
-                <label style={lbl}>Loại thấu kính</label>
-                <select value={lensType} onChange={(e) => { setLensType(e.target.value); markStep(1); }} style={selStyle}>
-                  <option value="converging">Thấu kính Hội tụ</option>
-                  <option value="diverging">Thấu kính Phân kì</option>
-                </select>
-              </div>
-              <div>
-                <label style={lbl}>Khoảng cách vật d: <b>{objectDist} m</b></label>
-                <input type="range" min="0.5" max="3.0" step="0.1" value={objectDist} onChange={(e) => { setObjectDist(Number(e.target.value)); markStep(1); }} style={{ width: '100%' }} />
-              </div>
-              <div>
-                <label style={lbl}>Tiêu cự |f|: <b>{focalLength} m</b></label>
-                <input type="range" min="0.6" max="2.0" step="0.1" value={focalLength} onChange={(e) => { setFocalLength(Number(e.target.value)); markStep(1); }} style={{ width: '100%' }} />
-              </div>
-            </>
-          )}
-
-          {topic === 'magnetic' && (
-            <>
-              <div>
-                <label style={lbl}>Dòng điện I: <b>{magCurrent} A</b></label>
-                <input type="range" min="0.5" max="5.0" step="0.25" value={magCurrent} onChange={(e) => { setMagCurrent(Number(e.target.value)); markStep(1); }} style={{ width: '100%' }} />
-              </div>
-              <div>
-                <label style={lbl}>Số vòng dây N: <b>{coilTurns}</b></label>
-                <input type="range" min="100" max="1200" step="50" value={coilTurns} onChange={(e) => { setCoilTurns(Number(e.target.value)); markStep(1); }} style={{ width: '100%' }} />
-              </div>
-              <div>
-                <label style={lbl}>Chiều dài ống dây L: <b>{coilLen} m</b></label>
-                <input type="range" min="0.1" max="0.5" step="0.05" value={coilLen} onChange={(e) => { setCoilLen(Number(e.target.value)); markStep(1); }} style={{ width: '100%' }} />
-              </div>
-            </>
-          )}
-
-          <div style={{ display: 'flex', gap: '8px' }}>
-            {['mechanics', 'motion', 'oscillation', 'waves'].includes(topic) && (
-              <button type="button" onClick={() => { playClickSound(); setIsPlaying((p) => !p); }} style={actBtn('#0284c7')}>
-                {isPlaying ? <><Pause size={14} /> Dừng</> : <><Play size={14} /> Chạy</>}
-              </button>
-            )}
-            <button type="button" onClick={handleRecord} style={{ ...actBtn('#16a34a'), flex: 1 }}>
-              <Save size={14} /> Ghi số liệu đo
-            </button>
-          </div>
-        </div>
-      </div>
+      {/* 9 Topic Selector Tabs & 3D Stage */}
+      <PhysicsStageContent
+        topic={topic}
+        setTopic={setTopic}
+        sceneParams={sceneParams}
+        metrics={metrics}
+        currentTopicMeta={currentTopicMeta}
+        renderGauges={renderGauges}
+        isPlaying={isPlaying}
+        setIsPlaying={setIsPlaying}
+        handleRecord={handleRecord}
+        markStep={markStep}
+        controlsProps={{
+          angleDeg, setAngleDeg, mass, setMass, friction, setFriction,
+          v0, setV0, launchAngle, setLaunchAngle, h0, setH0,
+          oscType, setOscType, length, setLength, springK, setSpringK, amplitude, setAmplitude,
+          waveAmp, setWaveAmp, waveFreq, setWaveFreq, waveSpeed, setWaveSpeed,
+          voltage, setVoltage, resistance, setResistance, r1, setR1, r2, setR2,
+          circuitType, setCircuitType, switchOn, setSwitchOn,
+          incidentAngle, setIncidentAngle, refractiveIndex, setRefractiveIndex,
+          lensType, setLensType, objectDist, setObjectDist, focalLength, setFocalLength,
+          magCurrent, setMagCurrent, coilTurns, setCoilTurns, coilLen, setCoilLen
+        }}
+      />
     </LabStudioShell>
   );
 }
 
 const dFormat = (v) => Number(v).toFixed(1);
 const tabBtn = (active, bg) => ({
-  padding: '7px 11px',
-  borderRadius: '9px',
-  border: active ? 'none' : '1px solid #cbd5e1',
-  backgroundColor: active ? bg : '#ffffff',
-  color: active ? '#ffffff' : '#334155',
+  padding: '7px 12px',
+  borderRadius: '999px',
+  border: active ? '1px solid rgba(255,255,255,0.28)' : '1px solid rgba(148,163,184,0.22)',
+  backgroundColor: active ? bg : 'rgba(30, 41, 59, 0.65)',
+  color: active ? '#ffffff' : '#cbd5e1',
   fontWeight: '800',
   fontSize: '12.5px',
   cursor: 'pointer',
@@ -877,8 +933,8 @@ const tabBtn = (active, bg) => ({
   alignItems: 'center',
   gap: '5px'
 });
-const lbl = { display: 'block', fontSize: '12.5px', color: '#334155', marginBottom: '4px' };
-const selStyle = { width: '100%', padding: '7px 9px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px' };
+const lbl = { display: 'block', fontSize: '12.5px', color: '#cbd5e1', marginBottom: '4px' };
+const selStyle = { width: '100%', padding: '7px 9px', borderRadius: '8px', border: '1px solid rgba(148,163,184,0.28)', backgroundColor: 'rgba(2,6,23,0.75)', color: '#f8fafc', fontSize: '13px' };
 const actBtn = (bg) => ({
   padding: '9px 14px',
   borderRadius: '9px',
@@ -896,7 +952,7 @@ const actBtn = (bg) => ({
 const svgBox = {
   width: '100%',
   height: '155px',
-  backgroundColor: '#0f172a',
+  backgroundColor: 'rgba(2, 6, 23, 0.72)',
   borderRadius: '12px',
-  border: '1px solid #334155'
+  border: '1px solid rgba(148, 163, 184, 0.2)'
 };
