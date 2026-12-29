@@ -257,17 +257,41 @@ export const getIndicatorColor = (indicator, pH) => {
 // ========================
 
 export const CHEMICAL_REAGENTS = [
-  { id: 'CuSO4', formula: 'CuSO₄', name: 'Đồng(II) sunfat', color: 'rgba(14, 165, 233, 0.55)', state: 'Dung dịch xanh lam' },
-  { id: 'NaOH', formula: 'NaOH', name: 'Natri hiđroxit', color: 'rgba(226, 232, 240, 0.45)', state: 'Dung dịch không màu' },
-  { id: 'FeCl3', formula: 'FeCl₃', name: 'Sắt(III) clorua', color: 'rgba(245, 158, 11, 0.62)', state: 'Dung dịch vàng nâu' },
-  { id: 'BaCl2', formula: 'BaCl₂', name: 'Bari clorua', color: 'rgba(226, 232, 240, 0.45)', state: 'Dung dịch không màu' },
-  { id: 'H2SO4', formula: 'H₂SO₄', name: 'Axit sunfuric loãng', color: 'rgba(226, 232, 240, 0.45)', state: 'Dung dịch không màu' },
-  { id: 'AgNO3', formula: 'AgNO₃', name: 'Bạc nitrat', color: 'rgba(226, 232, 240, 0.45)', state: 'Dung dịch không màu' },
-  { id: 'HCl', formula: 'HCl', name: 'Axit clohiđric', color: 'rgba(226, 232, 240, 0.45)', state: 'Dung dịch không màu' },
-  { id: 'Zn', formula: 'Zn', name: 'Kẽm kim loại', color: 'rgba(148, 163, 184, 0.9)', state: 'Kim loại màu xám bạc' },
-  { id: 'Fe', formula: 'Fe', name: 'Đinh sắt', color: 'rgba(100, 116, 139, 0.95)', state: 'Kim loại màu trắng xám' },
-  { id: 'CaCO3', formula: 'CaCO₃', name: 'Đá vôi (Canxi cacbonat)', color: 'rgba(248, 250, 252, 0.95)', state: 'Chất rắn màu trắng' },
-  { id: 'Phenolphthalein', formula: 'PP', name: 'Phenolphtalein', color: 'rgba(226, 232, 240, 0.4)', state: 'Chất chỉ thị không màu' }
+  { id: 'CuSO4', formula: 'CuSO₄', name: 'Đồng(II) sunfat', color: 'rgba(14, 165, 233, 0.55)', state: 'Dung dịch xanh lam', category: 'Vô cơ' },
+  { id: 'NaOH', formula: 'NaOH', name: 'Natri hiđroxit', color: 'rgba(226, 232, 240, 0.45)', state: 'Dung dịch không màu', category: 'Vô cơ' },
+  { id: 'FeCl3', formula: 'FeCl₃', name: 'Sắt(III) clorua', color: 'rgba(245, 158, 11, 0.62)', state: 'Dung dịch vàng nâu', category: 'Vô cơ' },
+  { id: 'FeSO4', formula: 'FeSO₄', name: 'Sắt(II) sunfat', color: 'rgba(134, 239, 172, 0.45)', state: 'Dung dịch xanh lục nhạt', category: 'Vô cơ' },
+  { id: 'BaCl2', formula: 'BaCl₂', name: 'Bari clorua', color: 'rgba(226, 232, 240, 0.45)', state: 'Dung dịch không màu', category: 'Vô cơ' },
+  { id: 'H2SO4', formula: 'H₂SO₄', name: 'Axit sunfuric loãng', color: 'rgba(226, 232, 240, 0.45)', state: 'Dung dịch không màu', category: 'Vô cơ' },
+  { id: 'HNO3', formula: 'HNO₃ đặc', name: 'Axit nitric đặc', color: 'rgba(254, 249, 195, 0.45)', state: 'Dung dịch axit oxi hóa mạnh', category: 'Vô cơ' },
+  { id: 'AgNO3', formula: 'AgNO₃', name: 'Bạc nitrat', color: 'rgba(226, 232, 240, 0.45)', state: 'Dung dịch không màu', category: 'Vô cơ' },
+  { id: 'HCl', formula: 'HCl', name: 'Axit clohiđric', color: 'rgba(226, 232, 240, 0.45)', state: 'Dung dịch không màu', category: 'Vô cơ' },
+  { id: 'NH3', formula: 'NH₃', name: 'Dung dịch Amoniac', color: 'rgba(224, 242, 254, 0.42)', state: 'Dung dịch mùi khai', category: 'Vô cơ' },
+  { id: 'AlCl3', formula: 'AlCl₃', name: 'Nhôm clorua', color: 'rgba(226, 232, 240, 0.45)', state: 'Dung dịch không màu', category: 'Vô cơ' },
+  { id: 'KMnO4', formula: 'KMnO₄', name: 'Thuốc tím (Kali pemanganat)', color: 'rgba(147, 51, 234, 0.72)', state: 'Dung dịch màu tím đậm', category: 'Vô cơ' },
+  { id: 'KI', formula: 'KI', name: 'Kali iotua', color: 'rgba(226, 232, 240, 0.45)', state: 'Dung dịch không màu', category: 'Vô cơ' },
+  { id: 'I2', formula: 'I₂', name: 'Dung dịch Iot', color: 'rgba(180, 83, 9, 0.65)', state: 'Dung dịch màu vàng nâu', category: 'Vô cơ' },
+  { id: 'Al', formula: 'Al', name: 'Nhôm kim loại', color: 'rgba(203, 213, 225, 0.95)', state: 'Kim loại màu trắng bạc', category: 'Vô cơ' },
+  { id: 'Zn', formula: 'Zn', name: 'Kẽm kim loại', color: 'rgba(148, 163, 184, 0.9)', state: 'Kim loại màu xám bạc', category: 'Vô cơ' },
+  { id: 'Fe', formula: 'Fe', name: 'Đinh sắt', color: 'rgba(100, 116, 139, 0.95)', state: 'Kim loại màu trắng xám', category: 'Vô cơ' },
+  { id: 'Cu', formula: 'Cu', name: 'Dây đồng', color: 'rgba(194, 65, 12, 0.95)', state: 'Kim loại màu đỏ gạch', category: 'Vô cơ' },
+  { id: 'CaCO3', formula: 'CaCO₃', name: 'Đá vôi (Canxi cacbonat)', color: 'rgba(248, 250, 252, 0.95)', state: 'Chất rắn màu trắng', category: 'Vô cơ' },
+  { id: 'AgNO3_NH3', formula: 'AgNO₃/NH₃', name: 'Thuốc thử Tollens', color: 'rgba(224, 242, 254, 0.48)', state: 'Phức bạc amoniac', category: 'Hữu cơ' },
+  { id: 'Glucose', formula: 'C₆H₁₂O₆', name: 'Glucôzơ', color: 'rgba(241, 245, 249, 0.5)', state: 'Dung dịch đường ngọt', category: 'Hữu cơ' },
+  { id: 'Starch', formula: '(C₆H₁₀O₅)ₙ', name: 'Hồ tinh bột', color: 'rgba(248, 250, 252, 0.65)', state: 'Dung dịch keo trắng đục', category: 'Hữu cơ' },
+  { id: 'CH3COOH', formula: 'CH₃COOH', name: 'Axit axetic', color: 'rgba(226, 232, 240, 0.45)', state: 'Dung dịch giấm ăn', category: 'Hữu cơ' },
+  { id: 'Phenolphthalein', formula: 'PP', name: 'Phenolphtalein', color: 'rgba(226, 232, 240, 0.4)', state: 'Chất chỉ thị không màu', category: 'Chỉ thị' }
+];
+
+export const CLASSIC_REACTIONS_PRESETS = [
+  { label: '🪞 Tráng bạc Glucôzơ', chemA: 'Glucose', chemB: 'AgNO3_NH3', heat: true },
+  { label: '🟣 Hồ tinh bột + I₂', chemA: 'Starch', chemB: 'I2', heat: false },
+  { label: '🟤 Đồng + HNO₃ đặc', chemA: 'Cu', chemB: 'HNO3', heat: false },
+  { label: '🔵 Phức CuSO₄ + NH₃', chemA: 'CuSO4', chemB: 'NH3', heat: false },
+  { label: '🧪 KMnO₄ + FeSO₄', chemA: 'KMnO4', chemB: 'FeSO4', heat: false },
+  { label: '⚡ Nhôm + NaOH', chemA: 'Al', chemB: 'NaOH', heat: false },
+  { label: '🟡 AgNO₃ + KI', chemA: 'AgNO3', chemB: 'KI', heat: false },
+  { label: '🟫 FeCl₃ + NaOH', chemA: 'FeCl3', chemB: 'NaOH', heat: false }
 ];
 
 const REACTION_DB = [
@@ -413,6 +437,171 @@ const REACTION_DB = [
     heat: false,
     phenomenon: 'Dung dịch lập tức chuyển sang màu hồng cánh sen đậm đặc trưng của môi trường kiềm.',
     explanation: 'Phenolphtalein là chất chỉ thị nhận biết bazơ tan (pH ≥ 8.2).'
+  },
+  {
+    pair: ['Cu', 'HNO3'],
+    equation: 'Cu + 4HNO₃(đặc) → Cu(NO₃)₂ + 2NO₂↑ + 2H₂O',
+    ionicEquation: 'Cu + 4H⁺ + 2NO₃⁻ → Cu²⁺ + 2NO₂↑ + 2H₂O',
+    liquidColor: 'rgba(14, 165, 233, 0.65)',
+    precipitateColor: null,
+    gas: 'NO₂ (nâu đỏ)',
+    heat: true,
+    phenomenon: 'Đồng tan nhanh, khí NO₂ màu nâu đỏ thoát ra mạnh mẽ, dung dịch chuyển màu xanh lam đậm.',
+    explanation: 'HNO₃ đặc có tính oxi hóa rất mạnh, oxi hóa được kim loại đứng sau H như Cu.'
+  },
+  {
+    pair: ['Cu', 'AgNO3'],
+    equation: 'Cu + 2AgNO₃ → Cu(NO₃)₂ + 2Ag↓',
+    ionicEquation: 'Cu + 2Ag⁺ → Cu²⁺ + 2Ag↓',
+    liquidColor: 'rgba(56, 189, 248, 0.58)',
+    precipitateColor: '#e2e8f0',
+    gas: null,
+    heat: false,
+    phenomenon: 'Tinh thể bạc trắng sáng bám dày quanh dây đồng, dung dịch không màu chuyển dần sang xanh lam.',
+    explanation: 'Cu có tính khử mạnh hơn Ag nên đẩy Ag⁺ ra khỏi dung dịch muối.'
+  },
+  {
+    pair: ['Al', 'NaOH'],
+    equation: '2Al + 2NaOH + 2H₂O → 2NaAlO₂ + 3H₂↑',
+    ionicEquation: '2Al + 2OH⁻ + 2H₂O → 2AlO₂⁻ + 3H₂↑',
+    liquidColor: 'rgba(226, 232, 240, 0.48)',
+    precipitateColor: null,
+    gas: 'H₂',
+    heat: true,
+    phenomenon: 'Nhôm tan dần trong dung dịch kiềm, sủi bọt khí H₂ mạnh mẽ và tỏa nhiệt.',
+    explanation: 'Lớp oxit Al₂O₃ bị NaOH hòa tan, sau đó Al tác dụng với H₂O và OH⁻ tạo muối aluminat tan.'
+  },
+  {
+    pair: ['Al', 'HCl'],
+    equation: '2Al + 6HCl → 2AlCl₃ + 3H₂↑',
+    ionicEquation: '2Al + 6H⁺ → 2Al³⁺ + 3H₂↑',
+    liquidColor: 'rgba(226, 232, 240, 0.45)',
+    precipitateColor: null,
+    gas: 'H₂',
+    heat: true,
+    phenomenon: 'Nhôm tan nhanh, bọt khí H₂ thoát ra dữ dội.',
+    explanation: 'Al là kim loại hoạt động mạnh tác dụng dễ dàng với axit loãng.'
+  },
+  {
+    pair: ['AlCl3', 'NaOH'],
+    equation: 'AlCl₃ + 3NaOH → Al(OH)₃↓ + 3NaCl (tan khi NaOH dư)',
+    ionicEquation: 'Al³⁺ + 3OH⁻ → Al(OH)₃↓',
+    liquidColor: 'rgba(241, 245, 249, 0.55)',
+    precipitateColor: '#f8fafc',
+    gas: null,
+    heat: false,
+    phenomenon: 'Xuất hiện kết tủa keo trắng Al(OH)₃; nếu nhỏ dư NaOH thì kết tủa tan tạo dung dịch trong suốt.',
+    explanation: 'Al(OH)₃ là hiđroxit lưỡng tính.'
+  },
+  {
+    pair: ['AlCl3', 'NH3'],
+    equation: 'AlCl₃ + 3NH₃ + 3H₂O → Al(OH)₃↓ + 3NH₄Cl',
+    ionicEquation: 'Al³⁺ + 3NH₃ + 3H₂O → Al(OH)₃↓ + 3NH₄⁺',
+    liquidColor: 'rgba(241, 245, 249, 0.55)',
+    precipitateColor: '#f8fafc',
+    gas: null,
+    heat: false,
+    phenomenon: 'Xuất hiện kết tủa keo trắng Al(OH)₃ bền, không tan trong NH₃ dư.',
+    explanation: 'NH₃ là bazơ yếu nên không hòa tan được kết tủa Al(OH)₃.'
+  },
+  {
+    pair: ['CuSO4', 'NH3'],
+    equation: 'CuSO₄ + 4NH₃ → [Cu(NH₃)₄]SO₄ (Phức xanh lam thẫm)',
+    ionicEquation: 'Cu²⁺ + 4NH₃ → [Cu(NH₃)₄]²⁺',
+    liquidColor: 'rgba(37, 99, 235, 0.85)',
+    precipitateColor: null,
+    gas: null,
+    heat: false,
+    phenomenon: 'Ban đầu có kết tủa xanh nhạt, sau đó tan ngay tạo dung dịch phức chất màu xanh lam thẫm rực rỡ.',
+    explanation: 'Ion Cu²⁺ tạo phức chất bền với phối tử NH₃ (Hóa học 12 GDPT 2018).'
+  },
+  {
+    pair: ['FeSO4', 'NaOH'],
+    equation: 'FeSO₄ + 2NaOH → Fe(OH)₂↓ + Na₂SO₄',
+    ionicEquation: 'Fe²⁺ + 2OH⁻ → Fe(OH)₂↓',
+    liquidColor: 'rgba(220, 252, 231, 0.5)',
+    precipitateColor: '#4ade80',
+    gas: null,
+    heat: false,
+    phenomenon: 'Xuất hiện kết tủa màu trắng xanh Fe(OH)₂ (để lâu ngoài không khí hóa nâu đỏ thành Fe(OH)₃).',
+    explanation: 'Phản ứng đặc trưng nhận biết ion Fe²⁺.'
+  },
+  {
+    pair: ['KMnO4', 'FeSO4'],
+    equation: '10FeSO₄ + 2KMnO₄ + 8H₂SO₄ → 5Fe₂(SO₄)₃ + K₂SO₄ + 2MnSO₄ + 8H₂O',
+    ionicEquation: '5Fe²⁺ + MnO₄⁻ + 8H⁺ → 5Fe³⁺ + Mn²⁺ + 4H₂O',
+    liquidColor: 'rgba(253, 224, 71, 0.45)',
+    precipitateColor: null,
+    gas: null,
+    heat: false,
+    phenomenon: 'Màu tím đậm của thuốc tím KMnO₄ mất màu nhanh chóng, dung dịch chuyển sang vàng nhạt của Fe³⁺.',
+    explanation: 'Phản ứng oxi hóa – khử kinh điển dùng chuẩn độ định lượng ion Fe²⁺.'
+  },
+  {
+    pair: ['AgNO3', 'KI'],
+    equation: 'AgNO₃ + KI → AgI↓ + KNO₃',
+    ionicEquation: 'Ag⁺ + I⁻ → AgI↓',
+    liquidColor: 'rgba(254, 249, 195, 0.45)',
+    precipitateColor: '#facc15',
+    gas: null,
+    heat: false,
+    phenomenon: 'Xuất hiện ngay kết tủa màu vàng đậm AgI lắng xuống đáy ống nghiệm.',
+    explanation: 'Phản ứng nhận biết ion I⁻ (AgCl trắng, AgBr vàng nhạt, AgI vàng đậm).'
+  },
+  {
+    pair: ['Glucose', 'AgNO3_NH3'],
+    equation: 'C₆H₁₂O₆ + 2[Ag(NH₃)₂]OH → C₅H₁₁O₅COONH₄ + 2Ag↓ + 3NH₃ + H₂O',
+    ionicEquation: 'R-CHO + 2Ag⁺ + 3OH⁻ → R-COO⁻ + 2Ag↓ + 2H₂O',
+    liquidColor: 'rgba(203, 213, 225, 0.72)',
+    precipitateColor: '#f1f5f9',
+    gas: null,
+    heat: true,
+    phenomenon: 'Xuất hiện lớp bạc kim loại (Ag) sáng bóng như gương bám đều trên thành ống nghiệm!',
+    explanation: 'Glucôzơ có nhóm chức anđehit (-CHO) nên tham gia phản ứng tráng bạc với thuốc thử Tollens.'
+  },
+  {
+    pair: ['Glucose', 'CuSO4'],
+    equation: '2C₆H₁₂O₆ + Cu(OH)₂ → (C₆H₁₁O₆)₂Cu + 2H₂O (trong môi trường kiềm)',
+    ionicEquation: 'Glucôzơ hòa tan Cu(OH)₂ tạo phức đồng màu xanh lam thẫm',
+    liquidColor: 'rgba(29, 78, 216, 0.82)',
+    precipitateColor: null,
+    gas: null,
+    heat: false,
+    phenomenon: 'Tạo thành dung dịch phức chất màu xanh lam thẫm trong suốt đặc trưng của ancol đa chức.',
+    explanation: 'Glucôzơ có nhiều nhóm -OH liền kề nên hòa tan Cu(OH)₂ ở nhiệt độ thường.'
+  },
+  {
+    pair: ['Starch', 'I2'],
+    equation: 'Hồ tinh bột + I₂ → Phức chất màu xanh tím đặc trưng',
+    ionicEquation: 'Phân tử I₂ len lỏi vào cấu trúc xoắn lò xo của amilozơ',
+    liquidColor: 'rgba(67, 56, 202, 0.88)',
+    precipitateColor: null,
+    gas: null,
+    heat: false,
+    phenomenon: 'Dung dịch lập tức chuyển sang màu xanh tím đậm đặc trưng (khi đun nóng mất màu, để nguội màu xanh tím xuất hiện lại).',
+    explanation: 'Phản ứng đặc trưng nhất để nhận biết hồ tinh bột hoặc dung dịch Iot.'
+  },
+  {
+    pair: ['CaCO3', 'CH3COOH'],
+    equation: 'CaCO₃ + 2CH₃COOH → (CH₃COO)₂Ca + CO₂↑ + H₂O',
+    ionicEquation: 'CaCO₃ + 2CH₃COOH → Ca²⁺ + 2CH₃COO⁻ + CO₂↑ + H₂O',
+    liquidColor: 'rgba(226, 232, 240, 0.45)',
+    precipitateColor: null,
+    gas: 'CO₂',
+    heat: false,
+    phenomenon: 'Đá vôi tan dần, sủi bọt khí CO₂ không màu chứng tỏ CH₃COOH mạnh hơn axit cacbonic.',
+    explanation: 'Thí nghiệm chứng minh tính axit của axit cacboxylic.'
+  },
+  {
+    pair: ['FeCl3', 'KI'],
+    equation: '2FeCl₃ + 2KI → 2FeCl₂ + I₂↓ + 2KCl',
+    ionicEquation: '2Fe³⁺ + 2I⁻ → 2Fe²⁺ + I₂',
+    liquidColor: 'rgba(154, 52, 18, 0.72)',
+    precipitateColor: '#78350f',
+    gas: null,
+    heat: false,
+    phenomenon: 'Dung dịch chuyển sang màu nâu sẫm đặc trưng của I₂ tự do sinh ra.',
+    explanation: 'Cặp oxi hóa – khử Fe³⁺/Fe²⁺ đứng sau cặp I₂/2I⁻ nên Fe³⁺ oxi hóa được I⁻.'
   }
 ];
 
@@ -515,12 +704,36 @@ export const FLAME_METALS = [
     happened: 'Kali phản ứng mãnh liệt ngay khi chạm nước, giải phóng lượng lớn khí H₂ và tự bốc cháy kèm ngọn lửa màu tím hoa cà đặc trưng!'
   },
   {
+    id: 'Rb', symbol: 'Rb', name: 'Rubiđi', group: 'Kim loại kiềm',
+    flameColor: '#d946ef', flameName: 'Tím đỏ',
+    waterReacts: true, speed: 'Cực kì mãnh liệt', gasVol: 58, deltaTemp: 52.0,
+    equation: '2Rb + 2H₂O → 2RbOH + H₂↑',
+    about: 'Kim loại kiềm nhóm IA chu kì 5, hoạt động mạnh hơn Kali, phản ứng nổ nhẹ với nước lạnh.',
+    happened: 'Rubiđi bốc cháy ngay lập tức khi tiếp xúc nước, giải phóng lượng lớn khí H₂ kèm ánh lửa màu tím đỏ rực.'
+  },
+  {
     id: 'Ca', symbol: 'Ca', name: 'Canxi', group: 'Kiềm thổ',
     flameColor: '#fb923c', flameName: 'Đỏ cam',
     waterReacts: true, speed: 'Trung bình', gasVol: 24, deltaTemp: 18.0,
     equation: 'Ca + 2H₂O → Ca(OH)₂↓ + H₂↑',
     about: 'Kim loại kiềm thổ, phản ứng với nước ở nhiệt độ thường tạo vẩn đục trắng Ca(OH)₂ ít tan.',
     happened: 'Mẩu Canxi chìm xuống rồi nổi theo bọt khí H₂, dung dịch dần hóa đục trắng do tạo thành Ca(OH)₂ ít tan. Thử màu ngọn lửa cho màu đỏ cam.'
+  },
+  {
+    id: 'Sr', symbol: 'Sr', name: 'Stronti', group: 'Kiềm thổ',
+    flameColor: '#f43f5e', flameName: 'Đỏ thẫm',
+    waterReacts: true, speed: 'Khá nhanh', gasVol: 30, deltaTemp: 22.0,
+    equation: 'Sr + 2H₂O → Sr(OH)₂ + H₂↑',
+    about: 'Kim loại kiềm thổ nhóm IIA, thường dùng tạo màu đỏ thẫm rực rỡ trong pháo hoa.',
+    happened: 'Stronti phản ứng nhanh hơn Canxi với nước tạo nhiều bọt khí H₂. Đốt trên ngọn lửa cho màu đỏ thẫm đặc trưng.'
+  },
+  {
+    id: 'Ba', symbol: 'Ba', name: 'Bari', group: 'Kiềm thổ',
+    flameColor: '#84cc16', flameName: 'Lục vàng',
+    waterReacts: true, speed: 'Nhanh mạnh', gasVol: 36, deltaTemp: 27.0,
+    equation: 'Ba + 2H₂O → Ba(OH)₂ + H₂↑',
+    about: 'Kim loại kiềm thổ hoạt động mạnh nhất trong nhóm IIA (trừ Ra), tạo dung dịch kiềm mạnh Ba(OH)₂.',
+    happened: 'Bari tan nhanh trong nước, sủi bọt khí H₂ mạnh. Thử màu ngọn lửa cho ánh xanh lục vàng rất đẹp.'
   },
   {
     id: 'Mg', symbol: 'Mg', name: 'Magie', group: 'Kiềm thổ',
@@ -601,5 +814,107 @@ export const MOLECULES_3D = {
       { el: 'H', color: '#f8fafc', r: 0.26, pos: [1.78, -0.45, -0.9] }
     ],
     bonds: [[0, 1, 2], [0, 2, 2], [0, 3, 1], [0, 4, 1], [3, 5, 1], [4, 6, 1]]
+  },
+  'HNO₃': {
+    name: 'Axit nitric (HNO₃)',
+    geometry: 'Phẳng tam giác quanh N (sp², 120°)',
+    atoms: [
+      { el: 'N', color: '#2563eb', r: 0.44, pos: [0, 0, 0] },
+      { el: 'O', color: '#ef4444', r: 0.38, pos: [0, 1.15, 0] },
+      { el: 'O', color: '#ef4444', r: 0.38, pos: [1.0, -0.58, 0] },
+      { el: 'O', color: '#ef4444', r: 0.38, pos: [-1.0, -0.58, 0] },
+      { el: 'H', color: '#f8fafc', r: 0.25, pos: [-1.68, -0.15, 0] }
+    ],
+    bonds: [[0, 1, 2], [0, 2, 1], [0, 3, 1], [3, 4, 1]]
+  },
+  'C₂H₄': {
+    name: 'Etilen (C₂H₄ — Anken)',
+    geometry: 'Phẳng sp² • Liên kết đôi C=C • Góc 120°',
+    atoms: [
+      { el: 'C', color: '#334155', r: 0.42, pos: [-0.66, 0, 0] },
+      { el: 'C', color: '#334155', r: 0.42, pos: [0.66, 0, 0] },
+      { el: 'H', color: '#f8fafc', r: 0.26, pos: [-1.24, 0.85, 0] },
+      { el: 'H', color: '#f8fafc', r: 0.26, pos: [-1.24, -0.85, 0] },
+      { el: 'H', color: '#f8fafc', r: 0.26, pos: [1.24, 0.85, 0] },
+      { el: 'H', color: '#f8fafc', r: 0.26, pos: [1.24, -0.85, 0] }
+    ],
+    bonds: [[0, 1, 2], [0, 2, 1], [0, 3, 1], [1, 4, 1], [1, 5, 1]]
+  },
+  'C₂H₂': {
+    name: 'Axetilen (C₂H₂ — Ankin)',
+    geometry: 'Thẳng hàng sp • Liên kết ba C≡C • Góc 180°',
+    atoms: [
+      { el: 'C', color: '#334155', r: 0.42, pos: [-0.6, 0, 0] },
+      { el: 'C', color: '#334155', r: 0.42, pos: [0.6, 0, 0] },
+      { el: 'H', color: '#f8fafc', r: 0.26, pos: [-1.55, 0, 0] },
+      { el: 'H', color: '#f8fafc', r: 0.26, pos: [1.55, 0, 0] }
+    ],
+    bonds: [[0, 1, 3], [0, 2, 1], [1, 3, 1]]
+  },
+  'C₆H₆': {
+    name: 'Benzen (C₆H₆ — Hiđrocacbon thơm)',
+    geometry: 'Vòng lục giác đều phẳng • Hệ liên hợp π (120°)',
+    atoms: [
+      ...[0, 1, 2, 3, 4, 5].map(i => {
+        const a = (i * Math.PI) / 3;
+        return { el: 'C', color: '#334155', r: 0.36, pos: [Number((Math.cos(a) * 1.15).toFixed(2)), Number((Math.sin(a) * 1.15).toFixed(2)), 0] };
+      }),
+      ...[0, 1, 2, 3, 4, 5].map(i => {
+        const a = (i * Math.PI) / 3;
+        return { el: 'H', color: '#f8fafc', r: 0.23, pos: [Number((Math.cos(a) * 1.95).toFixed(2)), Number((Math.sin(a) * 1.95).toFixed(2)), 0] };
+      })
+    ],
+    bonds: [
+      [0, 1, 2], [1, 2, 1], [2, 3, 2], [3, 4, 1], [4, 5, 2], [5, 0, 1],
+      [0, 6, 1], [1, 7, 1], [2, 8, 1], [3, 9, 1], [4, 10, 1], [5, 11, 1]
+    ]
+  },
+  'C₂H₅OH': {
+    name: 'Etanol (C₂H₅OH — Ancol etylic)',
+    geometry: 'Tứ diện quanh C (sp³) • Nhóm chức hiđroxyl -OH',
+    atoms: [
+      { el: 'C', color: '#334155', r: 0.40, pos: [-1.05, -0.15, 0] },
+      { el: 'C', color: '#334155', r: 0.40, pos: [0.22, 0.32, 0] },
+      { el: 'O', color: '#ef4444', r: 0.38, pos: [1.28, -0.38, 0] },
+      { el: 'H', color: '#f8fafc', r: 0.24, pos: [2.0, 0.12, 0] },
+      { el: 'H', color: '#f8fafc', r: 0.24, pos: [-1.8, 0.45, 0] },
+      { el: 'H', color: '#f8fafc', r: 0.24, pos: [-1.15, -0.75, 0.72] },
+      { el: 'H', color: '#f8fafc', r: 0.24, pos: [-1.15, -0.75, -0.72] },
+      { el: 'H', color: '#f8fafc', r: 0.24, pos: [0.3, 0.95, 0.72] },
+      { el: 'H', color: '#f8fafc', r: 0.24, pos: [0.3, 0.95, -0.72] }
+    ],
+    bonds: [[0, 1, 1], [1, 2, 1], [2, 3, 1], [0, 4, 1], [0, 5, 1], [0, 6, 1], [1, 7, 1], [1, 8, 1]]
+  },
+  'CH₃COOH': {
+    name: 'Axit axetic (CH₃COOH)',
+    geometry: 'Nhóm chức cacboxyl -COOH phẳng sp² + gốc -CH₃',
+    atoms: [
+      { el: 'C', color: '#334155', r: 0.40, pos: [-0.95, 0, 0] },
+      { el: 'C', color: '#334155', r: 0.40, pos: [0.42, 0.05, 0] },
+      { el: 'O', color: '#ef4444', r: 0.37, pos: [1.05, 1.08, 0] },
+      { el: 'O', color: '#ef4444', r: 0.37, pos: [1.08, -1.02, 0] },
+      { el: 'H', color: '#f8fafc', r: 0.24, pos: [1.95, -0.82, 0] },
+      { el: 'H', color: '#f8fafc', r: 0.24, pos: [-1.4, 0.92, 0] },
+      { el: 'H', color: '#f8fafc', r: 0.24, pos: [-1.35, -0.5, 0.78] },
+      { el: 'H', color: '#f8fafc', r: 0.24, pos: [-1.35, -0.5, -0.78] }
+    ],
+    bonds: [[0, 1, 1], [1, 2, 2], [1, 3, 1], [3, 4, 1], [0, 5, 1], [0, 6, 1], [0, 7, 1]]
+  },
+  'C₆H₁₂O₆': {
+    name: 'α-Glucôzơ (Vòng 6 cạnh piranôzơ)',
+    geometry: 'Vòng ghế 6 cạnh (5C + 1O) • Cacbohiđrat Lớp 12',
+    atoms: [
+      { el: 'O', color: '#ef4444', r: 0.36, pos: [0.85, 0.65, 0.25] },
+      { el: 'C', color: '#334155', r: 0.36, pos: [1.25, -0.45, -0.2] },
+      { el: 'C', color: '#334155', r: 0.36, pos: [0.2, -1.05, 0.25] },
+      { el: 'C', color: '#334155', r: 0.36, pos: [-0.95, -0.4, -0.2] },
+      { el: 'C', color: '#334155', r: 0.36, pos: [-0.85, 0.75, 0.25] },
+      { el: 'C', color: '#334155', r: 0.36, pos: [0.2, 1.15, -0.2] },
+      { el: 'O', color: '#ef4444', r: 0.32, pos: [2.15, -0.85, -0.15] },
+      { el: 'O', color: '#ef4444', r: 0.32, pos: [0.25, -2.0, 0.45] },
+      { el: 'O', color: '#ef4444', r: 0.32, pos: [-1.95, -0.75, -0.35] },
+      { el: 'O', color: '#ef4444', r: 0.32, pos: [-1.8, 1.25, 0.45] }
+    ],
+    bonds: [[0, 1, 1], [1, 2, 1], [2, 3, 1], [3, 4, 1], [4, 5, 1], [5, 0, 1], [1, 6, 1], [2, 7, 1], [3, 8, 1], [4, 9, 1]]
   }
 };

@@ -29,6 +29,7 @@ import {
   calculateTitrationPH,
   getIndicatorColor,
   CHEMICAL_REAGENTS,
+  CLASSIC_REACTIONS_PRESETS,
   simulateChemicalReaction,
   PERIODIC_ELEMENTS,
   FLAME_METALS,
@@ -57,7 +58,7 @@ export default function ChemistryVirtualLab() {
   const [activeWorkspace, setActiveWorkspace] = useState('lab'); // 'lab' | 'records'
   const [learningMode, setLearningMode] = useState('free'); // 'free' | 'guided' | 'challenge' | 'assessment' | 'results'
   const [soundOn, setSoundOn] = useState(() => isLabSoundEnabled());
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(() => (typeof window !== 'undefined' ? window.innerWidth >= 1200 : false));
   const [isPresenting, setIsPresenting] = useState(false);
   const [showSubmitInPresent, setShowSubmitInPresent] = useState(false);
   const [labMode, setLabMode] = useState(() => {
@@ -537,6 +538,21 @@ export default function ChemistryVirtualLab() {
   return (
     <div style={{ minHeight: '100vh', background: 'radial-gradient(circle at 18% 0%, #13213c 0%, #070d19 52%, #050912 100%)', fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', color: '#f8fafc' }}>
       <style>{`
+        .cbq-chem-layout {
+          display: grid;
+          grid-template-columns: 1fr;
+          gap: 16px;
+          align-items: start;
+        }
+        .cbq-chem-desktop-rail { display: none; }
+        .cbq-chem-mobile-drawer { display: flex; }
+        @media (min-width: 1180px) {
+          .cbq-chem-layout.with-rail {
+            grid-template-columns: 260px 1fr;
+          }
+          .cbq-chem-desktop-rail { display: block; }
+          .cbq-chem-mobile-drawer { display: none !important; }
+        }
         @media (max-width: 960px) {
           .cbq-periodic-grid {
             grid-template-columns: 1fr !important;
@@ -660,11 +676,12 @@ export default function ChemistryVirtualLab() {
         </div>
       </header>
 
-      {/* SLIDE-OVER LESSON DRAWER ("GIÁO ÁN") */}
-      {drawerOpen && (
+      {/* MOBILE / TABLET SLIDE-OVER LESSON DRAWER */}
+      {drawerOpen && !isPresenting && (
         <div
           onClick={() => setDrawerOpen(false)}
-          style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(2, 6, 23, 0.65)', backdropFilter: 'blur(4px)', zIndex: 80, display: 'flex' }}
+          className="cbq-chem-mobile-drawer"
+          style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(2, 6, 23, 0.65)', backdropFilter: 'blur(4px)', zIndex: 80 }}
         >
           <aside
             onClick={e => e.stopPropagation()}
@@ -787,9 +804,90 @@ export default function ChemistryVirtualLab() {
 
       <main style={{ maxWidth: isPresenting ? '100%' : '1560px', margin: '0 auto', padding: isPresenting ? '10px 16px 20px' : '16px 20px 28px' }}>
         {activeWorkspace === 'lab' ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <div className={`cbq-chem-layout ${drawerOpen && !isPresenting ? 'with-rail' : ''}`}>
+            {/* DOCKED DESKTOP LEFT LESSON RAIL */}
+            {drawerOpen && !isPresenting && (
+              <aside
+                className="cbq-chem-desktop-rail"
+                style={{
+                  backgroundColor: 'rgba(15, 23, 42, 0.8)',
+                  backdropFilter: 'blur(12px)',
+                  borderRadius: '16px',
+                  padding: '14px',
+                  border: '1px solid rgba(148, 163, 184, 0.18)',
+                  maxHeight: 'calc(100vh - 96px)',
+                  overflowY: 'auto',
+                  position: 'sticky',
+                  top: '72px'
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                  <h3 style={{ margin: 0, fontSize: '14px', fontWeight: '900', color: '#f8fafc', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <BookOpen size={15} color="#38bdf8" /> Bài học ({filteredLessons.length})
+                  </h3>
+                  <div style={{ display: 'flex', gap: '5px' }}>
+                    <button
+                      type="button"
+                      onClick={() => setShowLessonModal(true)}
+                      title="Thêm bài học mới"
+                      style={{ padding: '4px 7px', borderRadius: '7px', border: 'none', backgroundColor: '#0284c7', color: '#ffffff', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '3px' }}
+                    >
+                      <Plus size={12} /> Thêm
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDrawerOpen(false)}
+                      title="Thu gọn cột bài học"
+                      style={{ width: '24px', height: '24px', borderRadius: '7px', border: '1px solid rgba(148,163,184,0.22)', backgroundColor: 'rgba(255,255,255,0.05)', color: '#94a3b8', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                    >
+                      <X size={13} />
+                    </button>
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: '4px', marginBottom: '10px', flexWrap: 'wrap' }}>
+                  {['ALL', 'Lớp 10', 'Lớp 11', 'Lớp 12'].map(g => (
+                    <button
+                      key={g}
+                      type="button"
+                      onClick={() => setGradeFilter(g)}
+                      style={{
+                        padding: '3px 8px', borderRadius: '999px',
+                        border: gradeFilter === g ? '1px solid #38bdf8' : '1px solid rgba(148,163,184,0.2)',
+                        backgroundColor: gradeFilter === g ? 'rgba(56,189,248,0.2)' : 'rgba(30,41,59,0.55)',
+                        color: gradeFilter === g ? '#38bdf8' : '#94a3b8',
+                        fontSize: '11px', fontWeight: '700', cursor: 'pointer'
+                      }}
+                    >
+                      {g === 'ALL' ? 'Tất cả' : g}
+                    </button>
+                  ))}
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
+                  {filteredLessons.map(lesson => {
+                    const isSelected = currentLesson?.id === lesson.id;
+                    return (
+                      <div
+                        key={lesson.id}
+                        onClick={() => applyLessonToLab(lesson)}
+                        style={{
+                          padding: '9px 10px',
+                          borderRadius: '10px',
+                          border: isSelected ? '1.5px solid #38bdf8' : '1px solid rgba(148,163,184,0.16)',
+                          backgroundColor: isSelected ? 'rgba(56,189,248,0.14)' : 'rgba(30,41,59,0.5)',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        <span style={{ fontSize: '10px', fontWeight: '800', color: '#38bdf8' }}>{lesson.grade_level}</span>
+                        <div style={{ fontSize: '12.5px', fontWeight: '700', color: '#f8fafc', marginTop: '2px', lineHeight: '1.35' }}>{lesson.title}</div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </aside>
+            )}
+
             {/* MAIN FULL-WIDTH LAB CANVAS + SUBMISSION */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', minWidth: 0 }}>
               {/* LAB MODULE SWITCHER */}
               <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', backgroundColor: '#0f172a', padding: '10px 14px', borderRadius: '12px', alignItems: 'center' }}>
                 {[
@@ -931,16 +1029,33 @@ export default function ChemistryVirtualLab() {
                     }}
                   />
 
-                  {/* TOP-LEFT FLOATING TELEMETRY HUD */}
-                  <div style={{ position: 'absolute', top: '14px', left: '14px', display: 'flex', gap: '8px', flexWrap: 'wrap', zIndex: 10 }}>
-                    <div style={{ padding: '7px 14px', borderRadius: '12px', backgroundColor: 'rgba(15, 23, 42, 0.82)', border: '1px solid rgba(255,255,255,0.15)', color: '#ffffff', backdropFilter: 'blur(8px)' }}>
-                      <div style={{ fontSize: '10.5px', color: '#94a3b8', fontWeight: '700' }}>Tổng khí Hiđro (H₂)</div>
-                      <div style={{ fontSize: '15px', fontWeight: '900', color: '#38bdf8' }}>{alkaliGasVol} mL</div>
-                    </div>
-                    <div style={{ padding: '7px 14px', borderRadius: '12px', backgroundColor: 'rgba(15, 23, 42, 0.82)', border: '1px solid rgba(255,255,255,0.15)', color: '#ffffff', backdropFilter: 'blur(8px)' }}>
-                      <div style={{ fontSize: '10.5px', color: '#94a3b8', fontWeight: '700' }}>Nhiệt độ nước</div>
-                      <div style={{ fontSize: '15px', fontWeight: '900', color: alkaliTempC > 30 ? '#fb923c' : '#f8fafc' }}>{alkaliTempC.toFixed(1)}°C</div>
-                    </div>
+                  {/* TOP-LEFT FLOATING SCI-FI TELEMETRY HUD */}
+                  <div style={{ position: 'absolute', top: '14px', left: '14px', display: 'flex', gap: '10px', flexWrap: 'wrap', zIndex: 10 }}>
+                    {[
+                      { label: 'Khí Hiđro (H₂)', val: `${alkaliGasVol} mL`, pct: Math.min(100, (alkaliGasVol / 60) * 100), color: '#38bdf8' },
+                      { label: 'Nhiệt độ nước', val: `${alkaliTempC.toFixed(1)}°C`, pct: Math.min(100, ((alkaliTempC - 15) / 85) * 100), color: alkaliTempC > 35 ? '#fb923c' : '#4ade80' }
+                    ].map((g) => (
+                      <div key={g.label} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '7px 13px', borderRadius: '14px', backgroundColor: 'rgba(9, 14, 28, 0.84)', border: '1px solid rgba(148,163,184,0.25)', color: '#ffffff', backdropFilter: 'blur(10px)' }}>
+                        <svg width="36" height="36" viewBox="0 0 36 36">
+                          <circle cx="18" cy="18" r="14" fill="none" stroke="rgba(148,163,184,0.22)" strokeWidth="3.5" />
+                          <circle
+                            cx="18"
+                            cy="18"
+                            r="14"
+                            fill="none"
+                            stroke={g.color}
+                            strokeWidth="3.5"
+                            strokeDasharray={`${(g.pct / 100) * 88} 88`}
+                            strokeLinecap="round"
+                            transform="rotate(-90 18 18)"
+                          />
+                        </svg>
+                        <div>
+                          <div style={{ fontSize: '10.5px', color: '#94a3b8', fontWeight: '700' }}>{g.label}</div>
+                          <div style={{ fontSize: '15px', fontWeight: '900', color: g.color }}>{g.val}</div>
+                        </div>
+                      </div>
+                    ))}
                   </div>
 
                   {/* RIGHT FLOATING INSPECTOR CARD (ASTRA AI STYLE) */}
@@ -1338,6 +1453,43 @@ export default function ChemistryVirtualLab() {
 
                     {/* CHEMICAL CABINET & PHENOMENON */}
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                      {/* 1-CLICK CLASSIC THPT EXPERIMENTS */}
+                      <div style={{ backgroundColor: 'rgba(2, 6, 23, 0.55)', padding: '10px 12px', borderRadius: '12px', border: '1px solid rgba(148,163,184,0.2)' }}>
+                        <div style={{ fontSize: '11.5px', fontWeight: '800', color: '#38bdf8', marginBottom: '7px' }}>
+                          ⚡ Chọn nhanh Thí nghiệm Kinh điển THPT ({CHEMICAL_REAGENTS.length} hoạt chất):
+                        </div>
+                        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                          {CLASSIC_REACTIONS_PRESETS.map((pr) => (
+                            <button
+                              key={pr.label}
+                              type="button"
+                              onClick={() => {
+                                playDropSound();
+                                setChemA(pr.chemA);
+                                setChemB(pr.chemB);
+                                setIsHeated(Boolean(pr.heat));
+                                setReactionMixed(true);
+                                const res = simulateChemicalReaction(pr.chemA, pr.chemB, Boolean(pr.heat));
+                                if (res.gas) setTimeout(() => playFizzSound(), 160);
+                                recordInteraction('PRESET_REACTION', { label: pr.label, chemA: pr.chemA, chemB: pr.chemB });
+                              }}
+                              style={{
+                                padding: '5px 10px',
+                                borderRadius: '999px',
+                                border: '1px solid rgba(56,189,248,0.32)',
+                                backgroundColor: 'rgba(30,41,59,0.75)',
+                                color: '#e2e8f0',
+                                fontSize: '11.5px',
+                                fontWeight: '700',
+                                cursor: 'pointer'
+                              }}
+                            >
+                              {pr.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                         <div>
                           <label style={labelStyle}>Hóa chất 1 (Trong ống)</label>

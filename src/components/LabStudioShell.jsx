@@ -69,7 +69,7 @@ export default function LabStudioShell({
     else setInternalMode(m);
   };
 
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(() => (typeof window !== 'undefined' ? window.innerWidth >= 1200 : false));
   const [isPresenting, setIsPresenting] = useState(false);
   const [showSubmitInPresent, setShowSubmitInPresent] = useState(false);
   const [soundOn, setSoundOn] = useState(() => isLabSoundEnabled());
@@ -243,6 +243,29 @@ export default function LabStudioShell({
           .cbq-studio-scroll::-webkit-scrollbar { height: 6px; width: 6px; }
           .cbq-studio-scroll::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.3); border-radius: 999px; }
           .cbq-studio-scroll::-webkit-scrollbar-track { background: transparent; }
+          .cbq-studio-layout {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 16px;
+            align-items: start;
+          }
+          .cbq-studio-desktop-rail {
+            display: none;
+          }
+          .cbq-studio-mobile-drawer {
+            display: flex;
+          }
+          @media (min-width: 1180px) {
+            .cbq-studio-layout.with-rail {
+              grid-template-columns: 260px 1fr;
+            }
+            .cbq-studio-desktop-rail {
+              display: block;
+            }
+            .cbq-studio-mobile-drawer {
+              display: none !important;
+            }
+          }
         `}</style>
 
         {/* SLEEK GLASS TOP BAR */}
@@ -404,17 +427,17 @@ export default function LabStudioShell({
           </div>
         </header>
 
-        {/* SLIDE-OVER LESSON DRAWER ("GIÁO ÁN") */}
-        {drawerOpen && (
+        {/* MOBILE / TABLET SLIDE-OVER LESSON DRAWER */}
+        {drawerOpen && !isPresenting && (
           <div
             onClick={() => setDrawerOpen(false)}
+            className="cbq-studio-mobile-drawer"
             style={{
               position: 'fixed',
               inset: 0,
               backgroundColor: 'rgba(2, 6, 23, 0.65)',
               backdropFilter: 'blur(4px)',
-              zIndex: 80,
-              display: 'flex'
+              zIndex: 80
             }}
           >
             <aside
@@ -582,7 +605,76 @@ export default function LabStudioShell({
               </div>
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', minWidth: 0 }}>
+            <div className={`cbq-studio-layout ${drawerOpen && !isPresenting ? 'with-rail' : ''}`}>
+              {/* DOCKED DESKTOP LEFT LESSON RAIL */}
+              {drawerOpen && !isPresenting && (
+                <aside
+                  className="cbq-studio-desktop-rail cbq-studio-scroll"
+                  style={{
+                    backgroundColor: 'rgba(15, 23, 42, 0.8)',
+                    backdropFilter: 'blur(12px)',
+                    borderRadius: '16px',
+                    padding: '14px',
+                    border: '1px solid rgba(148, 163, 184, 0.18)',
+                    maxHeight: 'calc(100vh - 96px)',
+                    overflowY: 'auto',
+                    position: 'sticky',
+                    top: '72px'
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                    <h3 style={{ margin: 0, fontSize: '14px', fontWeight: '900', color: '#f8fafc', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <BookOpen size={15} color="#38bdf8" /> Bài học ({lessons.length})
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setDrawerOpen(false)}
+                      title="Thu gọn cột bài học"
+                      style={{ width: '26px', height: '26px', borderRadius: '7px', border: '1px solid rgba(148,163,184,0.22)', backgroundColor: 'rgba(255,255,255,0.05)', color: '#94a3b8', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
+                    {lessons.map((l) => {
+                      const active = currentLesson?.id === l.id;
+                      return (
+                        <div
+                          key={l.id}
+                          onClick={() => {
+                            playClickSound();
+                            setSelectedLessonId(l.id);
+                            if (onSelectLesson) onSelectLesson(l);
+                          }}
+                          style={{
+                            padding: '9px 10px',
+                            borderRadius: '10px',
+                            border: active ? `1.5px solid ${accentColor}` : '1px solid rgba(148,163,184,0.16)',
+                            backgroundColor: active ? 'rgba(56, 189, 248, 0.14)' : 'rgba(30, 41, 59, 0.5)',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          <span style={{ fontSize: '10px', fontWeight: '800', color: '#38bdf8' }}>{l.grade_level}</span>
+                          <div style={{ fontSize: '12.5px', fontWeight: '700', marginTop: '2px', color: '#f8fafc', lineHeight: '1.35' }}>{l.title}</div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {currentLesson && (
+                    <div style={{ marginTop: '12px', paddingTop: '10px', borderTop: '1px dashed rgba(148,163,184,0.22)', fontSize: '12px', lineHeight: '1.5' }}>
+                      <div style={{ fontWeight: '800', marginBottom: '4px', color: '#38bdf8' }}>🎯 Mục tiêu</div>
+                      <p style={{ margin: '0 0 6px 0', color: '#cbd5e1' }}>{currentLesson.objective}</p>
+                      {currentLesson.theory_summary && (
+                        <div style={{ padding: '7px 9px', borderRadius: '8px', backgroundColor: 'rgba(245, 158, 11, 0.12)', border: '1px solid rgba(245, 158, 11, 0.28)', color: '#fde68a' }}>
+                          {currentLesson.theory_summary}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </aside>
+              )}
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', minWidth: 0 }}>
               {/* Guided Experiment Mode Panel */}
               {activeMode === 'guided' && (
                 <div style={{ backgroundColor: 'rgba(30, 58, 138, 0.28)', border: '1px solid rgba(96, 165, 250, 0.35)', borderRadius: '14px', padding: '12px 15px', backdropFilter: 'blur(10px)' }}>
@@ -901,6 +993,7 @@ export default function LabStudioShell({
                   </form>
                 </div>
               )}
+              </div>
             </div>
           )}
         </main>

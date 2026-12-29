@@ -4,11 +4,11 @@ import { ArrowLeft, FlaskConical, Atom, Beaker, Sparkles, Microscope, Cpu, Calcu
 const BIO_CHEM_LABS = [
   {
     title: 'Phòng thí nghiệm Hóa học ảo (3D Studio)',
-    desc: 'Kéo–thả kim loại kiềm vào ống nghiệm 3D, tia lửa & âm thanh, Thử màu ngọn lửa Bunsen, Chuẩn độ pH & 5 chế độ Learning Engine',
+    desc: '24 hoạt chất vô cơ–hữu cơ, 28 phản ứng kinh điển (Tráng bạc, Tinh bột–I₂, Phức Cu–NH₃, Cu+HNO₃), 9 kim loại thử lửa & kéo–thả 3D',
     to: '/phong-thi-nghiem-hoa?tab=alkali',
     bg: 'linear-gradient(135deg, #0f766e 0%, #0d9488 100%)',
     icon: FlaskConical,
-    badge: '3D Kéo-Thả • Trình chiếu'
+    badge: '24 Hoạt chất • 28 PƯ'
   },
   {
     title: 'Bảng tuần hoàn & Mô hình Bohr 3D',
@@ -19,12 +19,12 @@ const BIO_CHEM_LABS = [
     badge: '3D Tương tác • Sẵn sàng'
   },
   {
-    title: 'Mô hình phân tử 3D (Ball & Stick)',
-    desc: 'Quan sát cấu trúc không gian 3D của H₂O, CO₂, CH₄, NH₃, H₂SO₄ xoay 360° sắc nét',
+    title: 'Mô hình phân tử 3D (12 Phân tử Vô cơ & Hữu cơ)',
+    desc: 'H₂O, CO₂, CH₄, NH₃, H₂SO₄, HNO₃, Etilen C₂H₄, Axetilen C₂H₂, Benzen C₆H₆, Etanol, Axit axetic & vòng α-Glucôzơ 3D',
     to: '/phong-thi-nghiem-hoa?tab=molecule',
     bg: 'linear-gradient(135deg, #be123c 0%, #e11d48 100%)',
     icon: Beaker,
-    badge: '3D WebGL • Sẵn sàng'
+    badge: '12 Phân tử 3D'
   },
   {
     title: 'Chuẩn độ Axit – Bazơ & Đường cong pH',
@@ -54,12 +54,12 @@ const MATH_PHYS_TECH_LABS = [
     badge: '9 Chuyên đề • 5 Chế độ'
   },
   {
-    title: 'Toán học trực quan & Hình học 3D',
-    desc: 'Khảo sát khối chóp, trụ, nón, cầu 3D tương tác xoay 360° hỗ trợ trình chiếu toàn màn hình',
+    title: 'Hình học Không gian THPT Chuyên sâu (8 Chuyên đề)',
+    desc: 'Chóp đều, Chóp SA⊥đáy & d(A,(SBC)), Lăng trụ, Hình hộp, Khối Nón/Trụ & Thiết diện, Mặt cầu cắt phẳng, Hệ tọa độ Oxyz & Tích có hướng',
     to: '/phong-thi-nghiem-toan-cong-nghe',
     bg: 'linear-gradient(135deg, #7c2d12 0%, #c2410c 100%)',
     icon: Calculator,
-    badge: '3D WebGL • Trình chiếu'
+    badge: '8 Chuyên đề • Oxyz 3D'
   },
   {
     title: 'Phòng thí nghiệm Công nghệ 3D',
