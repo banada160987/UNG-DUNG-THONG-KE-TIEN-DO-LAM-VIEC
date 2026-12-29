@@ -94,6 +94,9 @@ const EduVideoHub = lazy(() => import('./pages/EduVideoHub'));
 const AdminEduVideos = lazy(() => import('./pages/AdminEduVideos'));
 const ChemistryVirtualLab = lazy(() => import('./pages/ChemistryVirtualLab'));
 const VirtualLabHub = lazy(() => import('./pages/VirtualLabHub'));
+const PhysicsVirtualLab = lazy(() => import('./pages/PhysicsVirtualLab'));
+const BiologyVirtualLab = lazy(() => import('./pages/BiologyVirtualLab'));
+const MathTechVirtualLab = lazy(() => import('./pages/MathTechVirtualLab'));
 
 // Teacher Features
 const TeacherLogin = lazy(() => import('./pages/TeacherLogin'));
@@ -375,6 +378,9 @@ function App() {
           <Route path="/truyen-lua-led" element={<StageLedTorch />} />
           <Route path="/phong-thi-nghiem-hoa" element={<ChemistryVirtualLab />} />
           <Route path="/phong-thi-nghiem-ao" element={<VirtualLabHub />} />
+          <Route path="/phong-thi-nghiem-vat-ly" element={<PhysicsVirtualLab />} />
+          <Route path="/phong-thi-nghiem-sinh-hoc" element={<BiologyVirtualLab />} />
+          <Route path="/phong-thi-nghiem-toan-cong-nghe" element={<MathTechVirtualLab />} />
           
           {/* Fallback */}
           <Route path="*" element={<Navigate to="/" replace />} />

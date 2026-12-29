@@ -35,39 +35,39 @@ const BIO_CHEM_LABS = [
     badge: 'LabXchange • Sẵn sàng'
   },
   {
-    title: 'Phòng thí nghiệm Sinh học ảo',
-    desc: 'Kính hiển vi ảo quan sát tế bào, nguyên phân & mô phỏng quy luật di truyền Mendel',
-    to: '/phong-thi-nghiem-hoa?tab=reaction',
+    title: 'Phòng thí nghiệm Sinh học 3D',
+    desc: 'Xoắn kép ADN 3D, Tế bào nhân thực động/thực vật & Chu kì Nguyên phân 3D',
+    to: '/phong-thi-nghiem-sinh-hoc',
     bg: 'linear-gradient(135deg, #15803d 0%, #16a34a 100%)',
     icon: Microscope,
-    badge: 'Đang mở rộng'
+    badge: '3D WebGL • Sẵn sàng'
   }
 ];
 
 const MATH_PHYS_TECH_LABS = [
   {
-    title: 'Phòng thí nghiệm Vật lí ảo',
-    desc: 'Con lắc đơn, dao động điều hòa, mạch điện xoay chiều RLC & thấu kính quang học',
-    to: '/phong-thi-nghiem-hoa',
-    bg: 'linear-gradient(135deg, #1e293b 0%, #334155 100%)',
+    title: 'Phòng thí nghiệm Vật lí 3D',
+    desc: 'Con lắc đơn 3D, Mạch điện Định luật Ôm có LCD & Thấu kính quang học 3D',
+    to: '/phong-thi-nghiem-vat-ly',
+    bg: 'linear-gradient(135deg, #1e293b 0%, #0369a1 100%)',
     icon: Compass,
-    badge: 'Sắp ra mắt'
+    badge: '3D WebGL • Sẵn sàng'
   },
   {
-    title: 'Toán học trực quan & Đồ thị',
-    desc: 'Khảo sát đồ thị hàm số biến thiên theo tham số m & hình học không gian 3D',
-    to: '/phong-thi-nghiem-hoa',
+    title: 'Toán học trực quan & Hình học 3D',
+    desc: 'Khảo sát khối chóp, trụ, nón, cầu 3D tương tác xoay 360°',
+    to: '/phong-thi-nghiem-toan-cong-nghe',
     bg: 'linear-gradient(135deg, #7c2d12 0%, #c2410c 100%)',
     icon: Calculator,
-    badge: 'Sắp ra mắt'
+    badge: '3D WebGL • Sẵn sàng'
   },
   {
-    title: 'Phòng thí nghiệm Công nghệ ảo',
-    desc: 'Mô phỏng mạch điện, cổng logic AND / OR / NOT & vi điều khiển',
-    to: '/phong-thi-nghiem-hoa',
+    title: 'Phòng thí nghiệm Công nghệ 3D',
+    desc: 'Bảng mạch số với công tắc & Cổng logic AND / OR / XOR / NAND 3D',
+    to: '/phong-thi-nghiem-toan-cong-nghe',
     bg: 'linear-gradient(135deg, #0f766e 0%, #14b8a6 100%)',
     icon: Cpu,
-    badge: 'Sắp ra mắt'
+    badge: '3D WebGL • Sẵn sàng'
   }
 ];
 
