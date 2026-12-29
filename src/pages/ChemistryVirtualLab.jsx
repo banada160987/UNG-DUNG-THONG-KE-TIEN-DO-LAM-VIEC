@@ -3,8 +3,9 @@ import { Link } from 'react-router-dom';
 import {
   FlaskConical, Atom, Beaker, Plus, Trash2, CheckCircle2,
   Droplets, Flame, RotateCcw, ClipboardList, Award, BookOpen,
-  Play, Pause, Save, Eye, Sparkles, ArrowLeft, Activity
+  Play, Pause, Save, Eye, Sparkles, ArrowLeft, Activity, Box
 } from 'lucide-react';
+import Chemistry3DScene from '../components/Chemistry3DScene';
 import {
   fetchChemistryLessons,
   createChemistryLesson,
@@ -40,6 +41,7 @@ export default function ChemistryVirtualLab() {
   // Main Navigation & Data
   const [activeWorkspace, setActiveWorkspace] = useState('lab'); // 'lab' | 'records'
   const [labMode, setLabMode] = useState('titration'); // 'titration' | 'reaction' | 'periodic'
+  const [viewDimension, setViewDimension] = useState('3d'); // '3d' | '2d'
   const [lessons, setLessons] = useState([]);
   const [selectedLessonId, setSelectedLessonId] = useState('');
   const [gradeFilter, setGradeFilter] = useState('ALL');
@@ -625,13 +627,34 @@ export default function ChemistryVirtualLab() {
                 >
                   <Atom size={16} /> 3. Bảng Tuần Hoàn & Mô Hình Bohr
                 </button>
+                <div style={{ marginLeft: 'auto', display: 'flex', gap: '6px', alignItems: 'center' }}>
+                  <button
+                    type="button"
+                    onClick={() => setViewDimension(d => (d === '3d' ? '2d' : '3d'))}
+                    style={{
+                      padding: '8px 14px',
+                      borderRadius: '10px',
+                      border: viewDimension === '3d' ? 'none' : '1px solid #0f172a',
+                      backgroundColor: viewDimension === '3d' ? '#0f172a' : '#f8fafc',
+                      color: viewDimension === '3d' ? '#38bdf8' : '#0f172a',
+                      fontWeight: '900',
+                      fontSize: '13px',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px'
+                    }}
+                  >
+                    <Box size={16} /> {viewDimension === '3d' ? 'Đang bật: Mô phỏng 3D' : 'Chuyển sang 3D'}
+                  </button>
+                </div>
               </div>
 
               {/* ==================== LAB 1: TITRATION ==================== */}
               {labMode === 'titration' && (
                 <div style={{ backgroundColor: '#ffffff', borderRadius: '16px', padding: '20px', boxShadow: '0 4px 16px rgba(15,23,42,0.06)', border: '1px solid #e2e8f0' }}>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: '20px', alignItems: 'center' }}>
-                    {/* INTERACTIVE BURETTE & FLASK SVG */}
+                    {/* INTERACTIVE BURETTE & FLASK (3D WebGL OR 2D SVG) */}
                     <div style={{ backgroundColor: '#f8fafc', borderRadius: '14px', padding: '16px', border: '1px solid #e2e8f0', textAlign: 'center' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
                         <span style={{ fontSize: '12.5px', fontWeight: '800', color: '#0369a1' }}>BURET: {titrant} {titrantConc}M</span>
@@ -640,64 +663,76 @@ export default function ChemistryVirtualLab() {
                         </div>
                       </div>
 
-                      <svg viewBox="0 0 260 310" style={{ width: '100%', maxWidth: '270px', height: 'auto', margin: '0 auto', display: 'block' }}>
-                        {/* Stand */}
-                        <rect x="35" y="285" width="190" height="10" rx="4" fill="#334155" />
-                        <rect x="52" y="18" width="8" height="270" rx="3" fill="#475569" />
-                        <rect x="56" y="48" width="66" height="6" rx="2" fill="#64748b" />
-                        <rect x="56" y="130" width="66" height="6" rx="2" fill="#64748b" />
-
-                        {/* Burette Tube */}
-                        <rect x="122" y="14" width="16" height="145" rx="3" fill="#ffffff" stroke="#0f172a" strokeWidth="2" />
-                        {/* Burette Liquid Level */}
-                        <rect
-                          x="124"
-                          y={20 + (addedVol / 50) * 130}
-                          width="12"
-                          height={Math.max(4, 137 - (addedVol / 50) * 130)}
-                          fill="rgba(56, 189, 248, 0.45)"
+                      {viewDimension === '3d' ? (
+                        <Chemistry3DScene
+                          mode="titration"
+                          titrationState={{
+                            addedVol,
+                            isDripping: isAutoDripping || isSwirling,
+                            indicatorBg: indicatorStyle.bg,
+                            currentPH
+                          }}
                         />
-                        {/* Graduation Marks */}
-                        {[0, 10, 20, 30, 40, 50].map((v, i) => (
-                          <g key={v}>
-                            <line x1="122" y1={22 + i * 25} x2="129" y2={22 + i * 25} stroke="#334155" strokeWidth="1" />
-                            <text x="142" y={25 + i * 25} fontSize="8" fill="#475569" fontWeight="bold">{v}</text>
+                      ) : (
+                        <svg viewBox="0 0 260 310" style={{ width: '100%', maxWidth: '270px', height: 'auto', margin: '0 auto', display: 'block' }}>
+                          {/* Stand */}
+                          <rect x="35" y="285" width="190" height="10" rx="4" fill="#334155" />
+                          <rect x="52" y="18" width="8" height="270" rx="3" fill="#475569" />
+                          <rect x="56" y="48" width="66" height="6" rx="2" fill="#64748b" />
+                          <rect x="56" y="130" width="66" height="6" rx="2" fill="#64748b" />
+
+                          {/* Burette Tube */}
+                          <rect x="122" y="14" width="16" height="145" rx="3" fill="#ffffff" stroke="#0f172a" strokeWidth="2" />
+                          {/* Burette Liquid Level */}
+                          <rect
+                            x="124"
+                            y={20 + (addedVol / 50) * 130}
+                            width="12"
+                            height={Math.max(4, 137 - (addedVol / 50) * 130)}
+                            fill="rgba(56, 189, 248, 0.45)"
+                          />
+                          {/* Graduation Marks */}
+                          {[0, 10, 20, 30, 40, 50].map((v, i) => (
+                            <g key={v}>
+                              <line x1="122" y1={22 + i * 25} x2="129" y2={22 + i * 25} stroke="#334155" strokeWidth="1" />
+                              <text x="142" y={25 + i * 25} fontSize="8" fill="#475569" fontWeight="bold">{v}</text>
+                            </g>
+                          ))}
+                          {/* Stopcock Valve */}
+                          <rect x="126" y="159" width="8" height="16" fill="#e2e8f0" stroke="#0f172a" strokeWidth="1.5" />
+                          <rect x="114" y="164" width="32" height="6" rx="2" fill={isAutoDripping ? '#16a34a' : '#be123c'} />
+                          <polygon points="127,175 133,175 131,188 129,188" fill="#cbd5e1" stroke="#0f172a" strokeWidth="1" />
+
+                          {/* Falling Drop Animation */}
+                          {(isAutoDripping || isSwirling) && (
+                            <circle cx="130" cy="198" r="3.5" fill="#0284c7">
+                              <animate attributeName="cy" values="190;238" dur="0.45s" repeatCount="indefinite" />
+                            </circle>
+                          )}
+
+                          {/* Erlenmeyer Flask */}
+                          <g transform={isSwirling ? 'rotate(4 130 250)' : ''}>
+                            <path
+                              d="M116 205 L144 205 L144 225 L178 275 Q182 284 172 284 L88 284 Q78 284 82 275 L116 225 Z"
+                              fill="#ffffff"
+                              stroke="#0f172a"
+                              strokeWidth="2.5"
+                            />
+                            {/* Solution Inside Flask */}
+                            <path
+                              d="M102 246 L158 246 L176 274 Q179 282 170 282 L90 282 Q81 282 84 274 Z"
+                              fill={indicatorStyle.bg}
+                            />
                           </g>
-                        ))}
-                        {/* Stopcock Valve */}
-                        <rect x="126" y="159" width="8" height="16" fill="#e2e8f0" stroke="#0f172a" strokeWidth="1.5" />
-                        <rect x="114" y="164" width="32" height="6" rx="2" fill={isAutoDripping ? '#16a34a' : '#be123c'} />
-                        <polygon points="127,175 133,175 131,188 129,188" fill="#cbd5e1" stroke="#0f172a" strokeWidth="1" />
 
-                        {/* Falling Drop Animation */}
-                        {(isAutoDripping || isSwirling) && (
-                          <circle cx="130" cy="198" r="3.5" fill="#0284c7">
-                            <animate attributeName="cy" values="190;238" dur="0.45s" repeatCount="indefinite" />
-                          </circle>
-                        )}
-
-                        {/* Erlenmeyer Flask */}
-                        <g transform={isSwirling ? 'rotate(4 130 250)' : ''}>
-                          <path
-                            d="M116 205 L144 205 L144 225 L178 275 Q182 284 172 284 L88 284 Q78 284 82 275 L116 225 Z"
-                            fill="#ffffff"
-                            stroke="#0f172a"
-                            strokeWidth="2.5"
-                          />
-                          {/* Solution Inside Flask */}
-                          <path
-                            d="M102 246 L158 246 L176 274 Q179 282 170 282 L90 282 Q81 282 84 274 Z"
-                            fill={indicatorStyle.bg}
-                          />
-                        </g>
-
-                        {/* Digital pH Probe */}
-                        <line x1="196" y1="190" x2="145" y2="262" stroke="#0f172a" strokeWidth="3" strokeLinecap="round" />
-                        <rect x="184" y="166" width="56" height="28" rx="5" fill="#0f172a" />
-                        <text x="212" y="184" textAnchor="middle" fill="#38bdf8" fontSize="11" fontWeight="bold" fontFamily="monospace">
-                          {currentPH.toFixed(2)}
-                        </text>
-                      </svg>
+                          {/* Digital pH Probe */}
+                          <line x1="196" y1="190" x2="145" y2="262" stroke="#0f172a" strokeWidth="3" strokeLinecap="round" />
+                          <rect x="184" y="166" width="56" height="28" rx="5" fill="#0f172a" />
+                          <text x="212" y="184" textAnchor="middle" fill="#38bdf8" fontSize="11" fontWeight="bold" fontFamily="monospace">
+                            {currentPH.toFixed(2)}
+                          </text>
+                        </svg>
+                      )}
 
                       <div style={{ marginTop: '8px', display: 'flex', justifyContent: 'center', gap: '8px', flexWrap: 'wrap' }}>
                         <span style={{ fontSize: '12px', fontWeight: '800', color: indicatorStyle.text, backgroundColor: '#ffffff', padding: '4px 10px', borderRadius: '999px', border: '1px solid #cbd5e1' }}>
@@ -792,61 +827,74 @@ export default function ChemistryVirtualLab() {
               {labMode === 'reaction' && (
                 <div style={{ backgroundColor: '#ffffff', borderRadius: '16px', padding: '20px', boxShadow: '0 4px 16px rgba(15,23,42,0.06)', border: '1px solid #e2e8f0' }}>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: '20px', alignItems: 'center' }}>
-                    {/* TEST TUBE SIMULATION */}
+                    {/* TEST TUBE SIMULATION (3D WebGL OR 2D SVG) */}
                     <div style={{ backgroundColor: '#f8fafc', borderRadius: '14px', padding: '16px', border: '1px solid #e2e8f0', textAlign: 'center' }}>
                       <div style={{ fontSize: '13px', fontWeight: '800', color: '#be123c', marginBottom: '8px' }}>
                         ỐNG NGHIỆM THÍ NGHIỆM: {chemA} + {chemB}
                       </div>
-                      <svg viewBox="0 0 220 260" style={{ width: '100%', maxWidth: '220px', height: 'auto', margin: '0 auto', display: 'block' }}>
-                        {/* Clamp & Stand */}
-                        <rect x="30" y="238" width="160" height="8" rx="3" fill="#334155" />
-                        <rect x="44" y="20" width="7" height="220" rx="2" fill="#475569" />
-                        <rect x="48" y="65" width="44" height="6" fill="#64748b" />
-
-                        {/* Test Tube */}
-                        <path
-                          d="M90 35 L90 165 A20 20 0 0 0 130 165 L130 35"
-                          fill="#ffffff"
-                          stroke="#0f172a"
-                          strokeWidth="2.5"
+                      {viewDimension === '3d' ? (
+                        <Chemistry3DScene
+                          mode="reaction"
+                          reactionState={{
+                            mixed: reactionMixed,
+                            isHeated,
+                            liquidColor: reactionResult?.liquidColor,
+                            precipitateColor: reactionResult?.precipitateColor,
+                            gas: reactionResult?.gas
+                          }}
                         />
-                        <ellipse cx="110" cy="35" rx="21" ry="5" fill="#f1f5f9" stroke="#0f172a" strokeWidth="2" />
+                      ) : (
+                        <svg viewBox="0 0 220 260" style={{ width: '100%', maxWidth: '220px', height: 'auto', margin: '0 auto', display: 'block' }}>
+                          {/* Clamp & Stand */}
+                          <rect x="30" y="238" width="160" height="8" rx="3" fill="#334155" />
+                          <rect x="44" y="20" width="7" height="220" rx="2" fill="#475569" />
+                          <rect x="48" y="65" width="44" height="6" fill="#64748b" />
 
-                        {/* Liquid */}
-                        <path
-                          d="M92 105 L92 164 A18 18 0 0 0 128 164 L128 105 Z"
-                          fill={reactionMixed && reactionResult ? reactionResult.liquidColor : 'rgba(224, 242, 254, 0.4)'}
-                        />
-
-                        {/* Precipitate */}
-                        {reactionMixed && reactionResult?.precipitateColor && (
+                          {/* Test Tube */}
                           <path
-                            d="M94 163 A17 17 0 0 0 126 163 Z"
-                            fill={reactionResult.precipitateColor}
-                            stroke="#94a3b8"
-                            strokeWidth="0.8"
+                            d="M90 35 L90 165 A20 20 0 0 0 130 165 L130 35"
+                            fill="#ffffff"
+                            stroke="#0f172a"
+                            strokeWidth="2.5"
                           />
-                        )}
+                          <ellipse cx="110" cy="35" rx="21" ry="5" fill="#f1f5f9" stroke="#0f172a" strokeWidth="2" />
 
-                        {/* Gas Bubbles */}
-                        {reactionMixed && reactionResult?.gas && (
-                          <g fill="#ffffff" stroke="#0284c7" strokeWidth="1">
-                            <circle cx="103" cy="150" r="3"><animate attributeName="cy" values="160;105" dur="1.1s" repeatCount="indefinite" /></circle>
-                            <circle cx="114" cy="140" r="4"><animate attributeName="cy" values="162;102" dur="0.9s" repeatCount="indefinite" /></circle>
-                            <circle cx="109" cy="125" r="2.5"><animate attributeName="cy" values="155;105" dur="1.3s" repeatCount="indefinite" /></circle>
-                          </g>
-                        )}
+                          {/* Liquid */}
+                          <path
+                            d="M92 105 L92 164 A18 18 0 0 0 128 164 L128 105 Z"
+                            fill={reactionMixed && reactionResult ? reactionResult.liquidColor : 'rgba(224, 242, 254, 0.4)'}
+                          />
 
-                        {/* Alcohol Burner Heat */}
-                        {isHeated && (
-                          <g>
-                            <path d="M110 190 Q120 205 110 218 Q100 205 110 190 Z" fill="#f97316">
-                              <animate attributeName="opacity" values="0.8;1;0.8" dur="0.4s" repeatCount="indefinite" />
-                            </path>
-                            <rect x="94" y="218" width="32" height="20" rx="4" fill="#cbd5e1" stroke="#334155" strokeWidth="1.5" />
-                          </g>
-                        )}
-                      </svg>
+                          {/* Precipitate */}
+                          {reactionMixed && reactionResult?.precipitateColor && (
+                            <path
+                              d="M94 163 A17 17 0 0 0 126 163 Z"
+                              fill={reactionResult.precipitateColor}
+                              stroke="#94a3b8"
+                              strokeWidth="0.8"
+                            />
+                          )}
+
+                          {/* Gas Bubbles */}
+                          {reactionMixed && reactionResult?.gas && (
+                            <g fill="#ffffff" stroke="#0284c7" strokeWidth="1">
+                              <circle cx="103" cy="150" r="3"><animate attributeName="cy" values="160;105" dur="1.1s" repeatCount="indefinite" /></circle>
+                              <circle cx="114" cy="140" r="4"><animate attributeName="cy" values="162;102" dur="0.9s" repeatCount="indefinite" /></circle>
+                              <circle cx="109" cy="125" r="2.5"><animate attributeName="cy" values="155;105" dur="1.3s" repeatCount="indefinite" /></circle>
+                            </g>
+                          )}
+
+                          {/* Alcohol Burner Heat */}
+                          {isHeated && (
+                            <g>
+                              <path d="M110 190 Q120 205 110 218 Q100 205 110 190 Z" fill="#f97316">
+                                <animate attributeName="opacity" values="0.8;1;0.8" dur="0.4s" repeatCount="indefinite" />
+                              </path>
+                              <rect x="94" y="218" width="32" height="20" rx="4" fill="#cbd5e1" stroke="#334155" strokeWidth="1.5" />
+                            </g>
+                          )}
+                        </svg>
+                      )}
 
                       <div style={{ display: 'flex', justifyContent: 'center', gap: '8px', marginTop: '10px', flexWrap: 'wrap' }}>
                         <button type="button" onClick={handleMixChemicals} style={actionBtn('#be123c')}>
@@ -944,30 +992,41 @@ export default function ChemistryVirtualLab() {
                       </div>
                     </div>
 
-                    {/* BOHR ATOM MODEL */}
+                    {/* BOHR ATOM MODEL (3D WebGL OR 2D SVG) */}
                     <div style={{ backgroundColor: '#0f172a', borderRadius: '14px', padding: '16px', color: '#ffffff', textAlign: 'center' }}>
-                      <div style={{ fontSize: '16px', fontWeight: '900', color: '#38bdf8' }}>
+                      <div style={{ fontSize: '16px', fontWeight: '900', color: '#38bdf8', marginBottom: '8px' }}>
                         {selectedElement.name} ({selectedElement.symbol}) — Z = {selectedElement.z}
                       </div>
-                      <svg viewBox="0 0 220 220" style={{ width: '100%', maxWidth: '210px', height: 'auto', margin: '8px auto', display: 'block' }}>
-                        <circle cx="110" cy="110" r="14" fill="#ef4444" />
-                        <text x="110" y="114" textAnchor="middle" fill="#ffffff" fontSize="10" fontWeight="bold">+{selectedElement.z}</text>
-                        {selectedElement.shells.map((eCount, sIdx) => {
-                          const radius = 30 + sIdx * 20;
-                          return (
-                            <g key={sIdx}>
-                              <circle cx="110" cy="110" r={radius} fill="none" stroke="rgba(148, 163, 184, 0.45)" strokeWidth="1.2" strokeDasharray="3,2" />
-                              {Array.from({ length: eCount }).map((_, eIdx) => {
-                                const angle = (2 * Math.PI * eIdx) / eCount;
-                                const cx = 110 + radius * Math.cos(angle);
-                                const cy = 110 + radius * Math.sin(angle);
-                                return <circle key={eIdx} cx={cx} cy={cy} r="3.5" fill="#38bdf8" />;
-                              })}
-                            </g>
-                          );
-                        })}
-                      </svg>
-                      <div style={{ fontSize: '12.5px', textAlign: 'left', backgroundColor: 'rgba(255,255,255,0.08)', padding: '10px 12px', borderRadius: '10px', lineHeight: '1.6' }}>
+                      {viewDimension === '3d' ? (
+                        <Chemistry3DScene
+                          mode="periodic"
+                          periodicState={{
+                            shells: selectedElement.shells,
+                            color: selectedElement.color,
+                            z: selectedElement.z
+                          }}
+                        />
+                      ) : (
+                        <svg viewBox="0 0 220 220" style={{ width: '100%', maxWidth: '210px', height: 'auto', margin: '8px auto', display: 'block' }}>
+                          <circle cx="110" cy="110" r="14" fill="#ef4444" />
+                          <text x="110" y="114" textAnchor="middle" fill="#ffffff" fontSize="10" fontWeight="bold">+{selectedElement.z}</text>
+                          {selectedElement.shells.map((eCount, sIdx) => {
+                            const radius = 30 + sIdx * 20;
+                            return (
+                              <g key={sIdx}>
+                                <circle cx="110" cy="110" r={radius} fill="none" stroke="rgba(148, 163, 184, 0.45)" strokeWidth="1.2" strokeDasharray="3,2" />
+                                {Array.from({ length: eCount }).map((_, eIdx) => {
+                                  const angle = (2 * Math.PI * eIdx) / eCount;
+                                  const cx = 110 + radius * Math.cos(angle);
+                                  const cy = 110 + radius * Math.sin(angle);
+                                  return <circle key={eIdx} cx={cx} cy={cy} r="3.5" fill="#38bdf8" />;
+                                })}
+                              </g>
+                            );
+                          })}
+                        </svg>
+                      )}
+                      <div style={{ fontSize: '12.5px', textAlign: 'left', backgroundColor: 'rgba(255,255,255,0.08)', padding: '10px 12px', borderRadius: '10px', lineHeight: '1.6', marginTop: '10px' }}>
                         <div><strong>Cấu hình e:</strong> {selectedElement.config}</div>
                         <div><strong>Phân lớp vỏ:</strong> {selectedElement.shells.join(' / ')} ({selectedElement.shells[selectedElement.shells.length - 1]}e ngoài cùng)</div>
                         <div><strong>Nhóm:</strong> {selectedElement.group} • <strong>Khối lượng:</strong> {selectedElement.mass}</div>
