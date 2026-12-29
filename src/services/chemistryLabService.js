@@ -484,3 +484,122 @@ export const PERIODIC_ELEMENTS = [
   { z: 35, symbol: 'Br', name: 'Brom', mass: '79.90', group: 'Halogen', period: 4, config: '[Ar] 3d¹⁰ 4s² 4p⁵', shells: [2, 8, 18, 7], en: '2.96', ox: '-1..+5', color: '#eab308' },
   { z: 36, symbol: 'Kr', name: 'Kripton', mass: '83.80', group: 'Khí hiếm', period: 4, config: '[Ar] 3d¹⁰ 4s² 4p⁶', shells: [2, 8, 18, 8], en: '3.00', ox: '0', color: '#a855f7' }
 ];
+
+// ========================
+// 5. THÍ NGHIỆM KIM LOẠI KIỀM & THỬ MÀU NGỌN LỬA (ASTRA-STYLE)
+// ========================
+
+export const FLAME_METALS = [
+  {
+    id: 'Li', symbol: 'Li', name: 'Liti', group: 'Kim loại kiềm',
+    flameColor: '#e11d48', flameName: 'Đỏ son',
+    waterReacts: true, speed: 'Chậm vừa', gasVol: 18, deltaTemp: 14.5,
+    equation: '2Li + 2H₂O → 2LiOH + H₂↑',
+    about: 'Kim loại kiềm nhẹ nhất, nổi trên mặt nước, phản ứng êm dịu giải phóng khí H₂ và tạo dung dịch kiềm LiOH.',
+    happened: 'Mẩu Liti nổi trên mặt nước, di chuyển chậm và sủi bọt khí H₂; nhiệt độ nước tăng lên. Đốt trên ngọn lửa Bunsen cho màu đỏ son rực rỡ.'
+  },
+  {
+    id: 'Na', symbol: 'Na', name: 'Natri', group: 'Kim loại kiềm',
+    flameColor: '#facc15', flameName: 'Vàng rực',
+    waterReacts: true, speed: 'Nhanh mạnh', gasVol: 32, deltaTemp: 28.0,
+    equation: '2Na + 2H₂O → 2NaOH + H₂↑',
+    about: 'Kim loại kiềm mềm, cắt được bằng dao, bảo quản ngâm trong dầu hỏa. Phản ứng tỏa nhiệt mạnh với nước.',
+    happened: 'Mẩu Natri nóng chảy thành giọt tròn màu trắng bạc, chạy nhanh trên mặt nước, sủi bọt khí H₂ mạnh mẽ và tỏa nhiệt làm nước nóng lên rõ rệt. Ngọn lửa cháy màu vàng rực đặc trưng.'
+  },
+  {
+    id: 'K', symbol: 'K', name: 'Kali', group: 'Kim loại kiềm',
+    flameColor: '#c084fc', flameName: 'Tím hoa cà',
+    waterReacts: true, speed: 'Rất mãnh liệt', gasVol: 45, deltaTemp: 41.5,
+    equation: '2K + 2H₂O → 2KOH + H₂↑',
+    about: 'Hoạt động hóa học mạnh hơn Natri, phản ứng với nước tỏa nhiệt đủ làm khí H₂ tự bốc cháy.',
+    happened: 'Kali phản ứng mãnh liệt ngay khi chạm nước, giải phóng lượng lớn khí H₂ và tự bốc cháy kèm ngọn lửa màu tím hoa cà đặc trưng!'
+  },
+  {
+    id: 'Ca', symbol: 'Ca', name: 'Canxi', group: 'Kiềm thổ',
+    flameColor: '#fb923c', flameName: 'Đỏ cam',
+    waterReacts: true, speed: 'Trung bình', gasVol: 24, deltaTemp: 18.0,
+    equation: 'Ca + 2H₂O → Ca(OH)₂↓ + H₂↑',
+    about: 'Kim loại kiềm thổ, phản ứng với nước ở nhiệt độ thường tạo vẩn đục trắng Ca(OH)₂ ít tan.',
+    happened: 'Mẩu Canxi chìm xuống rồi nổi theo bọt khí H₂, dung dịch dần hóa đục trắng do tạo thành Ca(OH)₂ ít tan. Thử màu ngọn lửa cho màu đỏ cam.'
+  },
+  {
+    id: 'Mg', symbol: 'Mg', name: 'Magie', group: 'Kiềm thổ',
+    flameColor: '#f8fafc', flameName: 'Trắng chói',
+    waterReacts: false, speed: 'Rất chậm (cần đun nóng)', gasVol: 6, deltaTemp: 4.0,
+    equation: 'Mg + 2H₂O (nóng) → Mg(OH)₂ + H₂↑',
+    about: 'Ở nhiệt độ thường hầu như không tác dụng với nước lạnh; phản ứng rõ hơn khi đun nóng.',
+    happened: 'Khi chưa đun nóng hầu như không thấy bọt khí. Khi bật đèn đốt đun nóng ống nghiệm, xuất hiện bọt khí H₂ nhỏ bám quanh dải Magie.'
+  },
+  {
+    id: 'Cu', symbol: 'Cu', name: 'Đồng', group: 'Khác',
+    flameColor: '#10b981', flameName: 'Xanh lục',
+    waterReacts: false, speed: 'Không phản ứng', gasVol: 0, deltaTemp: 0,
+    equation: 'Cu + H₂O → Không xảy ra phản ứng',
+    about: 'Kim loại đứng sau Hiđro trong dãy hoạt động hóa học, không phản ứng với nước kể cả khi đun nóng.',
+    happened: 'Mẩu Đồng chìm xuống đáy ống nghiệm, không có khí thoát ra. Khi đưa vào ngọn lửa đèn đốt Bunsen cho ánh lửa màu xanh lục.'
+  }
+];
+
+// ========================
+// 6. MÔ HÌNH PHÂN TỬ 3D
+// ========================
+
+export const MOLECULES_3D = {
+  'H₂O': {
+    name: 'Nước (H₂O)',
+    geometry: 'Gấp khúc (104.5°)',
+    atoms: [
+      { el: 'O', color: '#ef4444', r: 0.44, pos: [0, 0.25, 0] },
+      { el: 'H', color: '#f8fafc', r: 0.28, pos: [-0.82, -0.35, 0] },
+      { el: 'H', color: '#f8fafc', r: 0.28, pos: [0.82, -0.35, 0] }
+    ],
+    bonds: [[0, 1, 1], [0, 2, 1]]
+  },
+  'CO₂': {
+    name: 'Cacbon đioxit (CO₂)',
+    geometry: 'Thẳng hàng (180°)',
+    atoms: [
+      { el: 'C', color: '#334155', r: 0.44, pos: [0, 0, 0] },
+      { el: 'O', color: '#ef4444', r: 0.42, pos: [-1.25, 0, 0] },
+      { el: 'O', color: '#ef4444', r: 0.42, pos: [1.25, 0, 0] }
+    ],
+    bonds: [[0, 1, 2], [0, 2, 2]]
+  },
+  'CH₄': {
+    name: 'Metan (CH₄)',
+    geometry: 'Tứ diện đều (109.5°)',
+    atoms: [
+      { el: 'C', color: '#334155', r: 0.46, pos: [0, 0, 0] },
+      { el: 'H', color: '#f8fafc', r: 0.28, pos: [0, 1.05, 0] },
+      { el: 'H', color: '#f8fafc', r: 0.28, pos: [0.99, -0.35, 0] },
+      { el: 'H', color: '#f8fafc', r: 0.28, pos: [-0.5, -0.35, 0.86] },
+      { el: 'H', color: '#f8fafc', r: 0.28, pos: [-0.5, -0.35, -0.86] }
+    ],
+    bonds: [[0, 1, 1], [0, 2, 1], [0, 3, 1], [0, 4, 1]]
+  },
+  'NH₃': {
+    name: 'Amoniac (NH₃)',
+    geometry: 'Chóp tam giác (107°)',
+    atoms: [
+      { el: 'N', color: '#2563eb', r: 0.44, pos: [0, 0.35, 0] },
+      { el: 'H', color: '#f8fafc', r: 0.28, pos: [0.92, -0.28, 0] },
+      { el: 'H', color: '#f8fafc', r: 0.28, pos: [-0.46, -0.28, 0.8] },
+      { el: 'H', color: '#f8fafc', r: 0.28, pos: [-0.46, -0.28, -0.8] }
+    ],
+    bonds: [[0, 1, 1], [0, 2, 1], [0, 3, 1]]
+  },
+  'H₂SO₄': {
+    name: 'Axit sunfuric (H₂SO₄)',
+    geometry: 'Tứ diện quanh tâm S',
+    atoms: [
+      { el: 'S', color: '#eab308', r: 0.52, pos: [0, 0, 0] },
+      { el: 'O', color: '#ef4444', r: 0.40, pos: [0, 1.18, 0.55] },
+      { el: 'O', color: '#ef4444', r: 0.40, pos: [0, -1.18, 0.55] },
+      { el: 'O', color: '#ef4444', r: 0.40, pos: [-1.1, 0, -0.65] },
+      { el: 'O', color: '#ef4444', r: 0.40, pos: [1.1, 0, -0.65] },
+      { el: 'H', color: '#f8fafc', r: 0.26, pos: [-1.78, 0.45, -0.9] },
+      { el: 'H', color: '#f8fafc', r: 0.26, pos: [1.78, -0.45, -0.9] }
+    ],
+    bonds: [[0, 1, 2], [0, 2, 2], [0, 3, 1], [0, 4, 1], [3, 5, 1], [4, 6, 1]]
+  }
+};

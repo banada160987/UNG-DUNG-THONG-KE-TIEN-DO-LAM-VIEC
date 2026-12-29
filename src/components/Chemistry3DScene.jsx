@@ -160,16 +160,21 @@ export default function Chemistry3DScene({
   mode = 'titration',
   titrationState = {},
   reactionState = {},
-  periodicState = {}
+  periodicState = {},
+  alkaliState = {},
+  moleculeState = {},
+  height = '500px',
+  showCallouts = true
 }) {
   const mountRef = useRef(null);
+  const calloutsContainerRef = useRef(null);
   const sceneRef = useRef(null);
   const [autoSpin, setAutoSpin] = useState(false);
   const autoSpinRef = useRef(false);
   const [webglError, setWebglError] = useState(false);
 
-  const stateRef = useRef({ mode, titrationState, reactionState, periodicState });
-  stateRef.current = { mode, titrationState, reactionState, periodicState };
+  const stateRef = useRef({ mode, titrationState, reactionState, periodicState, alkaliState, moleculeState, showCallouts });
+  stateRef.current = { mode, titrationState, reactionState, periodicState, alkaliState, moleculeState, showCallouts };
 
   useEffect(() => {
     autoSpinRef.current = autoSpin;
@@ -247,6 +252,7 @@ export default function Chemistry3DScene({
       drops: [],
       flames: [],
       electrons: [],
+      callouts: [],
       lastKey: ''
     };
 
@@ -320,13 +326,13 @@ export default function Chemistry3DScene({
         camState.ry += dt * 0.45;
       }
 
-      const isPeriodic = stateRef.current.mode === 'periodic';
-      root.rotation.set(isPeriodic ? camState.rx : 0, camState.ry, 0);
+      const isCenterRotate = stateRef.current.mode === 'periodic' || stateRef.current.mode === 'molecule';
+      root.rotation.set(isCenterRotate ? camState.rx : 0, camState.ry, 0);
 
       const d = camState.fit * camState.zoom * Math.max(1, 1.02 / Math.max(0.5, camera.aspect));
-      const el = isPeriodic ? 0.15 : Math.max(0.02, Math.min(1.1, camState.rx));
+      const el = isCenterRotate ? 0.15 : Math.max(0.02, Math.min(1.1, camState.rx));
       camera.position.set(0, Math.sin(el) * d, Math.cos(el) * d);
-      camera.lookAt(0, -0.25, 0);
+      camera.lookAt(0, isCenterRotate ? 0 : -0.25, 0);
 
       camState.bubbles.forEach(b => {
         b.phase = (b.phase + dt * b.speed) % 1;
@@ -349,6 +355,28 @@ export default function Chemistry3DScene({
       });
 
       renderer.render(scene, camera);
+
+      // Update 3D -> 2D Callout Positions
+      if (calloutsContainerRef.current && stateRef.current.showCallouts && camState.callouts.length > 0 && w > 0 && h > 0) {
+        const children = calloutsContainerRef.current.children;
+        const vec = new THREE.Vector3();
+        root.updateMatrixWorld();
+        camState.callouts.forEach((co, idx) => {
+          const elDom = children[idx];
+          if (!elDom) return;
+          vec.set(co.pos[0], co.pos[1], co.pos[2]);
+          vec.applyMatrix4(root.matrixWorld);
+          vec.project(camera);
+          if (vec.z > 1 || vec.z < -1) {
+            elDom.style.display = 'none';
+          } else {
+            const x = (vec.x * 0.5 + 0.5) * w;
+            const y = (-vec.y * 0.5 + 0.5) * h;
+            elDom.style.display = 'inline-block';
+            elDom.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
+          }
+        });
+      }
     };
 
     animId = requestAnimationFrame(animate);
@@ -374,7 +402,7 @@ export default function Chemistry3DScene({
     if (!ctx) return;
     const { scene, root, camState, textures } = ctx;
 
-    const stateKey = JSON.stringify({ mode, titrationState, reactionState, periodicState });
+    const stateKey = JSON.stringify({ mode, titrationState, reactionState, periodicState, alkaliState, moleculeState });
     if (stateKey === camState.lastKey) return;
     camState.lastKey = stateKey;
 
@@ -385,8 +413,11 @@ export default function Chemistry3DScene({
     camState.drops = [];
     camState.flames = [];
     camState.electrons = [];
+    camState.callouts = [];
 
-    scene.background = new THREE.Color(mode === 'periodic' ? '#0f172a' : '#dbe4ee');
+    scene.background = new THREE.Color(
+      mode === 'periodic' || mode === 'molecule' ? '#0f172a' : mode === 'alkali_flame' ? '#2c3340' : '#dbe4ee'
+    );
 
     const glassMat = new THREE.MeshPhysicalMaterial({
       color: '#f0f9ff',
@@ -844,6 +875,239 @@ export default function Chemistry3DScene({
         fireLight.position.set(0, -0.75, 0.45);
         root.add(fireLight);
       }
+    } else if (mode === 'alkali_flame') {
+      camState.fit = 8.4;
+      const {
+        metal = { symbol: 'Na', flameColor: '#facc15', waterReacts: true },
+        dropped = false,
+        burnerOn = false,
+        burnerIntensity = 60,
+        flameTestOn = false,
+        tempC = 20
+      } = alkaliState;
+
+      // Dark Studio Bench & Subtle Wall (Astra AI Aesthetic)
+      const bench = new THREE.Mesh(
+        new THREE.BoxGeometry(12.5, 0.28, 5.8),
+        new THREE.MeshStandardMaterial({ map: textures.granite, roughness: 0.3, metalness: 0.12 })
+      );
+      bench.position.set(0, -2.05, -0.2);
+      bench.receiveShadow = true;
+      root.add(bench);
+
+      const studioWall = new THREE.Mesh(
+        new THREE.PlaneGeometry(16, 8),
+        new THREE.MeshStandardMaterial({ color: '#333b4a', roughness: 0.75 })
+      );
+      studioWall.position.set(0, 1.8, -3.1);
+      root.add(studioWall);
+
+      // 1. Wash Bottle (Left)
+      const wbBody = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.3, 28), new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.35, transparent: true, opacity: 0.9 }));
+      wbBody.position.set(-3.3, -1.26, -0.4);
+      wbBody.castShadow = true;
+      root.add(wbBody);
+      const wbCap = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.22, 20), stainlessMat);
+      wbCap.position.set(-3.3, -0.5, -0.4);
+      root.add(wbCap);
+      const wbNozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 12), new THREE.MeshStandardMaterial({ color: '#f8fafc' }));
+      wbNozzle.position.set(-3.12, -0.35, -0.4);
+      wbNozzle.rotation.z = -0.65;
+      root.add(wbNozzle);
+
+      // 2. Jar with Metal Chunks in Oil
+      const jarGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.95, 28), glassMat);
+      jarGlass.position.set(-2.2, -1.43, 0.1);
+      root.add(jarGlass);
+      const jarCap = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.16, 28), darkIronMat);
+      jarCap.position.set(-2.2, -0.92, 0.1);
+      root.add(jarCap);
+      for (let i = 0; i < 4; i++) {
+        const chunk = new THREE.Mesh(new THREE.DodecahedronGeometry(0.14, 0), stainlessMat);
+        chunk.position.set(-2.32 + (i % 2) * 0.24, -1.72 + Math.floor(i / 2) * 0.16, 0.08 + (i % 2) * 0.08);
+        root.add(chunk);
+      }
+
+      // 3. Stand + Clamp + Test Tube (10 mL water) + Thermometer
+      const standBase = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.1, 1.5), darkIronMat);
+      standBase.position.set(-0.6, -1.86, 0);
+      standBase.castShadow = true;
+      root.add(standBase);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 4.1, 20), stainlessMat);
+      pole.position.set(-1.35, 0.18, 0);
+      pole.castShadow = true;
+      root.add(pole);
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 1.35, 16), stainlessMat);
+      arm.rotation.z = Math.PI / 2;
+      arm.position.set(-0.65, 1.1, 0);
+      root.add(arm);
+
+      const tubeLift = -0.35;
+      const tubePts = [
+        new THREE.Vector2(0, 0),
+        new THREE.Vector2(0.18, 0.05),
+        new THREE.Vector2(0.28, 0.2),
+        new THREE.Vector2(0.3, 2.35),
+        new THREE.Vector2(0.35, 2.42)
+      ];
+      const tubeMesh = new THREE.Mesh(new THREE.LatheGeometry(tubePts, 40), glassMat);
+      tubeMesh.position.set(0, tubeLift, 0);
+      root.add(tubeMesh);
+
+      const liqPts = [
+        new THREE.Vector2(0, 0.04),
+        new THREE.Vector2(0.16, 0.08),
+        new THREE.Vector2(0.26, 0.22),
+        new THREE.Vector2(0.27, 0.95),
+        new THREE.Vector2(0, 0.95)
+      ];
+      const liqMesh = new THREE.Mesh(
+        new THREE.LatheGeometry(liqPts, 36),
+        new THREE.MeshPhysicalMaterial({
+          color: dropped && metal.symbol === 'Ca' ? '#e2e8f0' : '#60a5fa',
+          transparent: true,
+          opacity: dropped && metal.symbol === 'Ca' ? 0.78 : 0.45,
+          roughness: 0.1
+        })
+      );
+      liqMesh.position.set(0, tubeLift, 0);
+      root.add(liqMesh);
+
+      // Metal Piece & H2 Bubbles inside Test Tube
+      if (dropped) {
+        const piece = new THREE.Mesh(new THREE.SphereGeometry(0.1, 14, 10), stainlessMat);
+        piece.position.set(0, metal.waterReacts ? tubeLift + 0.92 : tubeLift + 0.14, 0);
+        root.add(piece);
+
+        if (metal.waterReacts || (metal.symbol === 'Mg' && burnerOn)) {
+          for (let i = 0; i < 18; i++) {
+            const bub = new THREE.Mesh(
+              new THREE.SphereGeometry(0.025 + (i % 3) * 0.008, 10, 8),
+              new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: 0.85 })
+            );
+            bub.position.set(Math.sin(i * 9.1) * 0.15, tubeLift + 0.2, Math.cos(i * 5.3) * 0.15);
+            root.add(bub);
+            camState.bubbles.push({
+              mesh: bub,
+              minY: tubeLift + 0.2,
+              maxY: tubeLift + 0.95,
+              phase: (i * 0.15) % 1,
+              speed: 0.75 + (i % 3) * 0.25
+            });
+          }
+        }
+      }
+
+      // Thermometer in Tube
+      const thermo = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.7, 14), glassMat);
+      thermo.position.set(0.1, tubeLift + 1.4, 0);
+      root.add(thermo);
+      const mercuryH = Math.min(1.6, 0.4 + ((tempC - 20) / 60) * 1.1);
+      const mercury = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, mercuryH, 12), new THREE.MeshStandardMaterial({ color: '#ef4444' }));
+      mercury.position.set(0.1, tubeLift + 0.15 + mercuryH / 2, 0);
+      root.add(mercury);
+
+      // 4. Alcohol Lamp under Test Tube
+      const lampBody = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.5, 0.52, 24), glassMat);
+      lampBody.position.set(0, -1.65, 0);
+      root.add(lampBody);
+      const lampWick = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.16, 14), stainlessMat);
+      lampWick.position.set(0, -1.32, 0);
+      root.add(lampWick);
+
+      if (burnerOn && burnerIntensity > 0) {
+        const scaleF = 0.6 + (burnerIntensity / 100) * 0.8;
+        const flOuter = new THREE.Mesh(
+          new THREE.SphereGeometry(1, 16, 12),
+          new THREE.MeshStandardMaterial({ color: '#f97316', emissive: '#ea580c', emissiveIntensity: 1.6, transparent: true, opacity: 0.88 })
+        );
+        flOuter.position.set(0, -1.02, 0);
+        flOuter.scale.set(0.13 * scaleF, 0.28 * scaleF, 0.13 * scaleF);
+        root.add(flOuter);
+        camState.flames.push({ mesh: flOuter, baseScale: [0.13 * scaleF, 0.28 * scaleF, 0.13 * scaleF] });
+
+        const fireLight = new THREE.PointLight('#fb923c', 2.2, 5);
+        fireLight.position.set(0, -0.9, 0.3);
+        root.add(fireLight);
+      }
+
+      // 5. Bunsen Burner (Right) for Flame Color Test
+      const bunsenBase = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.48, 0.24, 24), darkIronMat);
+      bunsenBase.position.set(2.1, -1.79, 0);
+      root.add(bunsenBase);
+      const bunsenTube = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 1.35, 20), stainlessMat);
+      bunsenTube.position.set(2.1, -1.0, 0);
+      root.add(bunsenTube);
+
+      if (flameTestOn) {
+        const fCol = metal.flameColor || '#38bdf8';
+        const bFlame = new THREE.Mesh(
+          new THREE.SphereGeometry(1, 18, 14),
+          new THREE.MeshStandardMaterial({ color: fCol, emissive: fCol, emissiveIntensity: 1.9, transparent: true, opacity: 0.9 })
+        );
+        bFlame.position.set(2.1, -0.05, 0);
+        bFlame.scale.set(0.15, 0.42, 0.15);
+        root.add(bFlame);
+        camState.flames.push({ mesh: bFlame, baseScale: [0.15, 0.42, 0.15] });
+
+        const bLight = new THREE.PointLight(fCol, 3.0, 6);
+        bLight.position.set(2.1, 0.0, 0.35);
+        root.add(bLight);
+
+        // Inoculating Loop Wire holding Metal
+        const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.2, 10), stainlessMat);
+        wire.position.set(2.7, -0.1, 0);
+        wire.rotation.z = Math.PI / 2.2;
+        root.add(wire);
+      }
+
+      // 6. Safety Goggles (Front Right)
+      [-0.22, 0.22].forEach(gx => {
+        const lens = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.22, 0.08), glassMat);
+        lens.position.set(3.25 + gx, -1.8, 0.65);
+        lens.rotation.x = -0.3;
+        root.add(lens);
+      });
+
+      // Callout Annotations
+      camState.callouts = [
+        { label: `Ống nghiệm • 10 mL nước`, pos: [-0.25, 0.35, 0.2] },
+        { label: `Nhiệt kế (${tempC.toFixed(1)}°C)`, pos: [0.22, 1.85, 0] },
+        { label: `Kim loại ngâm trong dầu`, pos: [-2.2, -0.78, 0.1] },
+        { label: `Đèn cồn`, pos: [0, -1.2, 0.35] },
+        { label: `Đèn đốt thử màu ngọn lửa`, pos: [2.1, -0.25, 0.2] }
+      ];
+    } else if (mode === 'molecule') {
+      camState.fit = 7.2;
+      const { atoms = [], bonds = [] } = moleculeState;
+
+      atoms.forEach(at => {
+        const sphere = new THREE.Mesh(
+          new THREE.SphereGeometry(at.r || 0.38, 28, 20),
+          new THREE.MeshStandardMaterial({ color: at.color || '#38bdf8', roughness: 0.22, metalness: 0.15 })
+        );
+        sphere.position.set(at.pos[0], at.pos[1], at.pos[2]);
+        root.add(sphere);
+      });
+
+      const bondMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', metalness: 0.4, roughness: 0.3 });
+      bonds.forEach(([i, j, order = 1]) => {
+        const a = atoms[i]?.pos;
+        const b = atoms[j]?.pos;
+        if (!a || !b) return;
+        const pA = new THREE.Vector3(...a);
+        const pB = new THREE.Vector3(...b);
+        const dir = pB.clone().sub(pA);
+        const len = dir.length();
+        const mid = pA.clone().add(pB).multiplyScalar(0.5);
+        for (let k = 0; k < order; k++) {
+          const offset = (k - (order - 1) / 2) * 0.14;
+          const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, len, 14), bondMat);
+          cyl.position.set(mid.x, mid.y + offset, mid.z + offset * 0.5);
+          cyl.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+          root.add(cyl);
+        }
+      });
     } else if (mode === 'periodic') {
       camState.fit = 9.2;
       const { shells = [2, 8, 1], color = '#38bdf8', z = 11 } = periodicState;
@@ -896,7 +1160,7 @@ export default function Chemistry3DScene({
         }
       });
     }
-  }, [mode, titrationState, reactionState, periodicState]);
+  }, [mode, titrationState, reactionState, periodicState, alkaliState, moleculeState]);
 
   const handleZoom = (factor) => {
     if (!sceneRef.current) return;
@@ -921,8 +1185,37 @@ export default function Chemistry3DScene({
   }
 
   return (
-    <div style={{ position: 'relative', borderRadius: '14px', overflow: 'hidden', border: '1.5px solid #cbd5e1', backgroundColor: '#dbe4ee' }}>
-      <div ref={mountRef} style={{ width: '100%', height: '390px', touchAction: 'none' }} />
+    <div style={{ position: 'relative', borderRadius: '14px', overflow: 'hidden', border: '1.5px solid #cbd5e1', backgroundColor: '#1e293b' }}>
+      <div ref={mountRef} style={{ width: '100%', height, touchAction: 'none' }} />
+
+      {/* 3D CALLOUT LABELS (ASTRA AI STYLE) */}
+      {showCallouts && mode === 'alkali_flame' && (
+        <div ref={calloutsContainerRef} style={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden' }}>
+          {[0, 1, 2, 3, 4].map(idx => (
+            <div
+              key={idx}
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                display: 'none',
+                padding: '3px 9px',
+                borderRadius: '999px',
+                backgroundColor: 'rgba(15, 23, 42, 0.82)',
+                border: '1px solid rgba(255, 255, 255, 0.25)',
+                color: '#f8fafc',
+                fontSize: '11px',
+                fontWeight: '700',
+                whiteSpace: 'nowrap',
+                backdropFilter: 'blur(4px)',
+                boxShadow: '0 2px 8px rgba(0,0,0,0.35)'
+              }}
+            >
+              {idx === 0 ? 'Ống nghiệm • 10 mL nước' : idx === 1 ? `Nhiệt kế (${(alkaliState.tempC ?? 20).toFixed(1)}°C)` : idx === 2 ? 'Kim loại ngâm trong dầu' : idx === 3 ? 'Đèn cồn' : 'Đèn đốt thử màu ngọn lửa'}
+            </div>
+          ))}
+        </div>
+      )}
 
       <div style={{ position: 'absolute', top: '10px', right: '10px', display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
         <button

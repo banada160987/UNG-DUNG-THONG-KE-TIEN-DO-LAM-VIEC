@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   FlaskConical, Atom, Beaker, Plus, Trash2, CheckCircle2,
   Droplets, Flame, RotateCcw, ClipboardList, Award, BookOpen,
-  Play, Pause, Save, Eye, Sparkles, ArrowLeft, Activity, Box
+  Play, Pause, Save, Eye, Sparkles, ArrowLeft, Activity, Box, Shapes
 } from 'lucide-react';
 import Chemistry3DScene from '../components/Chemistry3DScene';
 import {
@@ -19,7 +19,9 @@ import {
   getIndicatorColor,
   CHEMICAL_REAGENTS,
   simulateChemicalReaction,
-  PERIODIC_ELEMENTS
+  PERIODIC_ELEMENTS,
+  FLAME_METALS,
+  MOLECULES_3D
 } from '../services/chemistryLabService';
 
 const getOrCreateSessionId = () => {
@@ -37,10 +39,16 @@ const getOrCreateSessionId = () => {
 
 export default function ChemistryVirtualLab() {
   const sessionId = useRef(getOrCreateSessionId()).current;
+  const [searchParams] = useSearchParams();
+  const initialTab = searchParams.get('tab');
 
   // Main Navigation & Data
   const [activeWorkspace, setActiveWorkspace] = useState('lab'); // 'lab' | 'records'
-  const [labMode, setLabMode] = useState('titration'); // 'titration' | 'reaction' | 'periodic'
+  const [labMode, setLabMode] = useState(() => {
+    if (initialTab === 'alkali') return 'alkali_flame';
+    if (['titration', 'reaction', 'periodic', 'molecule', 'alkali_flame'].includes(initialTab)) return initialTab;
+    return 'alkali_flame';
+  });
   const [viewDimension, setViewDimension] = useState('3d'); // '3d' | '2d'
   const [lessons, setLessons] = useState([]);
   const [selectedLessonId, setSelectedLessonId] = useState('');
@@ -76,6 +84,18 @@ export default function ChemistryVirtualLab() {
 
   // Periodic Table State
   const [selectedElementZ, setSelectedElementZ] = useState(11);
+
+  // Astra-style Alkali Metal & Flame Color Lab State
+  const [selectedMetalId, setSelectedMetalId] = useState('Na');
+  const [metalGroupFilter, setMetalGroupFilter] = useState('Kim loại kiềm');
+  const [inspectorTab, setInspectorTab] = useState('substance'); // 'substance' | 'about' | 'happened'
+  const [metalDropped, setMetalDropped] = useState(false);
+  const [alkaliBurnerOn, setAlkaliBurnerOn] = useState(false);
+  const [burnerIntensity, setBurnerIntensity] = useState(60);
+  const [flameTestOn, setFlameTestOn] = useState(false);
+
+  // Molecule 3D State
+  const [selectedMoleculeKey, setSelectedMoleculeKey] = useState('H₂SO₄');
 
   // Modals: Create Lesson & Grade Experiment
   const [showLessonModal, setShowLessonModal] = useState(false);
@@ -237,6 +257,59 @@ export default function ChemistryVirtualLab() {
     () => PERIODIC_ELEMENTS.find(e => e.z === selectedElementZ) || PERIODIC_ELEMENTS[0],
     [selectedElementZ]
   );
+
+  const selectedMetal = useMemo(
+    () => FLAME_METALS.find(m => m.id === selectedMetalId) || FLAME_METALS[1],
+    [selectedMetalId]
+  );
+
+  const alkaliGasVol = useMemo(() => {
+    if (!metalDropped) return 0;
+    if (!selectedMetal.waterReacts && !(selectedMetal.id === 'Mg' && alkaliBurnerOn)) return 0;
+    return selectedMetal.gasVol;
+  }, [metalDropped, selectedMetal, alkaliBurnerOn]);
+
+  const alkaliTempC = useMemo(() => {
+    let t = 20.0;
+    if (metalDropped) t += selectedMetal.deltaTemp;
+    if (alkaliBurnerOn) t += (burnerIntensity / 100) * 35;
+    return Number(t.toFixed(1));
+  }, [metalDropped, selectedMetal, alkaliBurnerOn, burnerIntensity]);
+
+  const handleDropMetal = () => {
+    setMetalDropped(true);
+    setInspectorTab('happened');
+    recordInteraction('DROP_METAL', { metal: selectedMetal.id, equation: selectedMetal.equation });
+  };
+
+  const handleToggleFlameTest = () => {
+    setFlameTestOn(f => {
+      const next = !f;
+      if (next) {
+        setInspectorTab('happened');
+        recordInteraction('FLAME_TEST', { metal: selectedMetal.id, flameColor: selectedMetal.flameName });
+      }
+      return next;
+    });
+  };
+
+  const handleResetAlkali = () => {
+    setMetalDropped(false);
+    setAlkaliBurnerOn(false);
+    setFlameTestOn(false);
+  };
+
+  const handleRecordAlkali = () => {
+    const pt = {
+      id: Date.now(),
+      type: 'reaction',
+      pair: `${selectedMetal.symbol} + H₂O (Ngọn lửa: ${selectedMetal.flameName})`,
+      equation: selectedMetal.equation,
+      phenomenon: `Khí H₂: ${alkaliGasVol} mL • Nhiệt độ: ${alkaliTempC}°C • ${selectedMetal.happened}`
+    };
+    setMeasuredPoints(prev => [...prev, pt]);
+    recordInteraction('RECORD_ALKALI', pt);
+  };
 
   const handleSelectElement = (el) => {
     setSelectedElementZ(el.z);
@@ -569,63 +642,101 @@ export default function ChemistryVirtualLab() {
             {/* MAIN LAB CANVAS + SUBMISSION */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
               {/* LAB MODULE SWITCHER */}
-              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', backgroundColor: '#ffffff', padding: '12px 16px', borderRadius: '14px', boxShadow: '0 4px 16px rgba(15,23,42,0.05)', border: '1px solid #e2e8f0' }}>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', backgroundColor: '#ffffff', padding: '12px 16px', borderRadius: '14px', boxShadow: '0 4px 16px rgba(15,23,42,0.05)', border: '1px solid #e2e8f0' }}>
+                <button
+                  type="button"
+                  onClick={() => setLabMode('alkali_flame')}
+                  style={{
+                    padding: '9px 14px',
+                    borderRadius: '10px',
+                    border: labMode === 'alkali_flame' ? 'none' : '1px solid #cbd5e1',
+                    backgroundColor: labMode === 'alkali_flame' ? '#4f46e5' : '#ffffff',
+                    color: labMode === 'alkali_flame' ? '#ffffff' : '#334155',
+                    fontWeight: '800',
+                    fontSize: '13px',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px'
+                  }}
+                >
+                  <Flame size={16} /> 1. Kim Loại & Đèn Đốt 3D (Studio)
+                </button>
                 <button
                   type="button"
                   onClick={() => setLabMode('titration')}
                   style={{
-                    padding: '9px 16px',
+                    padding: '9px 14px',
                     borderRadius: '10px',
                     border: labMode === 'titration' ? 'none' : '1px solid #cbd5e1',
                     backgroundColor: labMode === 'titration' ? '#0284c7' : '#ffffff',
                     color: labMode === 'titration' ? '#ffffff' : '#334155',
                     fontWeight: '800',
-                    fontSize: '13.5px',
+                    fontSize: '13px',
                     cursor: 'pointer',
                     display: 'flex',
                     alignItems: 'center',
                     gap: '6px'
                   }}
                 >
-                  <Droplets size={16} /> 1. Chuẩn Độ Axit – Bazơ (pH)
+                  <Droplets size={16} /> 2. Chuẩn Độ Axit – Bazơ (pH)
                 </button>
                 <button
                   type="button"
                   onClick={() => setLabMode('reaction')}
                   style={{
-                    padding: '9px 16px',
+                    padding: '9px 14px',
                     borderRadius: '10px',
                     border: labMode === 'reaction' ? 'none' : '1px solid #cbd5e1',
                     backgroundColor: labMode === 'reaction' ? '#be123c' : '#ffffff',
                     color: labMode === 'reaction' ? '#ffffff' : '#334155',
                     fontWeight: '800',
-                    fontSize: '13.5px',
+                    fontSize: '13px',
                     cursor: 'pointer',
                     display: 'flex',
                     alignItems: 'center',
                     gap: '6px'
                   }}
                 >
-                  <FlaskConical size={16} /> 2. Ống Nghiệm Phản Ứng (13+ PƯ)
+                  <FlaskConical size={16} /> 3. Ống Nghiệm Phản Ứng
                 </button>
                 <button
                   type="button"
                   onClick={() => setLabMode('periodic')}
                   style={{
-                    padding: '9px 16px',
+                    padding: '9px 14px',
                     borderRadius: '10px',
                     border: labMode === 'periodic' ? 'none' : '1px solid #cbd5e1',
                     backgroundColor: labMode === 'periodic' ? '#7c3aed' : '#ffffff',
                     color: labMode === 'periodic' ? '#ffffff' : '#334155',
                     fontWeight: '800',
-                    fontSize: '13.5px',
+                    fontSize: '13px',
                     cursor: 'pointer',
                     display: 'flex',
                     alignItems: 'center',
                     gap: '6px'
                   }}
                 >
-                  <Atom size={16} /> 3. Bảng Tuần Hoàn & Mô Hình Bohr
+                  <Atom size={16} /> 4. Bảng Tuần Hoàn & Bohr
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLabMode('molecule')}
+                  style={{
+                    padding: '9px 14px',
+                    borderRadius: '10px',
+                    border: labMode === 'molecule' ? 'none' : '1px solid #cbd5e1',
+                    backgroundColor: labMode === 'molecule' ? '#0f766e' : '#ffffff',
+                    color: labMode === 'molecule' ? '#ffffff' : '#334155',
+                    fontWeight: '800',
+                    fontSize: '13px',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px'
+                  }}
+                >
+                  <Shapes size={16} /> 5. Phân Tử 3D
                 </button>
                 <div style={{ marginLeft: 'auto', display: 'flex', gap: '6px', alignItems: 'center' }}>
                   <button
@@ -645,10 +756,161 @@ export default function ChemistryVirtualLab() {
                       gap: '6px'
                     }}
                   >
-                    <Box size={16} /> {viewDimension === '3d' ? 'Đang bật: Mô phỏng 3D' : 'Chuyển sang 3D'}
+                    <Box size={16} /> {viewDimension === '3d' ? 'Đang bật: 3D Studio' : 'Chuyển sang 3D'}
                   </button>
                 </div>
               </div>
+
+              {/* ==================== LAB 0: ASTRA AI STUDIO (ALKALI METALS & FLAME TEST) ==================== */}
+              {labMode === 'alkali_flame' && (
+                <div style={{ position: 'relative', borderRadius: '18px', overflow: 'hidden', boxShadow: '0 10px 30px rgba(15,23,42,0.18)', border: '1px solid #334155', backgroundColor: '#1e293b' }}>
+                  <Chemistry3DScene
+                    mode="alkali_flame"
+                    height="520px"
+                    showCallouts={true}
+                    alkaliState={{
+                      metal: selectedMetal,
+                      dropped: metalDropped,
+                      burnerOn: alkaliBurnerOn,
+                      burnerIntensity,
+                      flameTestOn,
+                      tempC: alkaliTempC
+                    }}
+                  />
+
+                  {/* TOP-LEFT FLOATING TELEMETRY HUD */}
+                  <div style={{ position: 'absolute', top: '14px', left: '14px', display: 'flex', gap: '8px', flexWrap: 'wrap', zIndex: 10 }}>
+                    <div style={{ padding: '7px 14px', borderRadius: '12px', backgroundColor: 'rgba(15, 23, 42, 0.82)', border: '1px solid rgba(255,255,255,0.15)', color: '#ffffff', backdropFilter: 'blur(8px)' }}>
+                      <div style={{ fontSize: '10.5px', color: '#94a3b8', fontWeight: '700' }}>Tổng khí Hiđro (H₂)</div>
+                      <div style={{ fontSize: '15px', fontWeight: '900', color: '#38bdf8' }}>{alkaliGasVol} mL</div>
+                    </div>
+                    <div style={{ padding: '7px 14px', borderRadius: '12px', backgroundColor: 'rgba(15, 23, 42, 0.82)', border: '1px solid rgba(255,255,255,0.15)', color: '#ffffff', backdropFilter: 'blur(8px)' }}>
+                      <div style={{ fontSize: '10.5px', color: '#94a3b8', fontWeight: '700' }}>Nhiệt độ nước</div>
+                      <div style={{ fontSize: '15px', fontWeight: '900', color: alkaliTempC > 30 ? '#fb923c' : '#f8fafc' }}>{alkaliTempC.toFixed(1)}°C</div>
+                    </div>
+                  </div>
+
+                  {/* RIGHT FLOATING INSPECTOR CARD (ASTRA AI STYLE) */}
+                  <div style={{ position: 'absolute', top: '54px', right: '14px', width: '275px', maxWidth: 'calc(100% - 28px)', borderRadius: '14px', backgroundColor: 'rgba(15, 23, 42, 0.88)', border: '1px solid rgba(255,255,255,0.16)', color: '#f8fafc', padding: '12px', backdropFilter: 'blur(12px)', zIndex: 10 }}>
+                    <div style={{ display: 'flex', gap: '4px', borderBottom: '1px solid rgba(255,255,255,0.12)', paddingBottom: '8px', marginBottom: '10px' }}>
+                      {[
+                        { id: 'substance', label: 'Chất' },
+                        { id: 'about', label: 'Về chất này' },
+                        { id: 'happened', label: 'Hiện tượng' }
+                      ].map(t => (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => setInspectorTab(t.id)}
+                          style={{
+                            flex: 1,
+                            padding: '5px 6px',
+                            borderRadius: '7px',
+                            border: 'none',
+                            backgroundColor: inspectorTab === t.id ? '#334155' : 'transparent',
+                            color: inspectorTab === t.id ? '#ffffff' : '#94a3b8',
+                            fontSize: '11.5px',
+                            fontWeight: '800',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          {t.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {inspectorTab === 'substance' && (
+                      <div>
+                        <div style={{ display: 'flex', gap: '4px', marginBottom: '8px', flexWrap: 'wrap' }}>
+                          {['Kim loại kiềm', 'Kiềm thổ', 'Khác'].map(grp => (
+                            <button
+                              key={grp}
+                              type="button"
+                              onClick={() => setMetalGroupFilter(grp)}
+                              style={{
+                                padding: '3px 8px',
+                                borderRadius: '999px',
+                                border: 'none',
+                                backgroundColor: metalGroupFilter === grp ? '#4f46e5' : 'rgba(255,255,255,0.08)',
+                                color: '#ffffff',
+                                fontSize: '11px',
+                                fontWeight: '700',
+                                cursor: 'pointer'
+                              }}
+                            >
+                              {grp}
+                            </button>
+                          ))}
+                        </div>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px' }}>
+                          {FLAME_METALS.filter(m => m.group === metalGroupFilter).map(m => (
+                            <button
+                              key={m.id}
+                              type="button"
+                              onClick={() => { setSelectedMetalId(m.id); setMetalDropped(false); setFlameTestOn(false); }}
+                              style={{
+                                padding: '8px 6px',
+                                borderRadius: '8px',
+                                border: selectedMetalId === m.id ? '1.5px solid #38bdf8' : '1px solid rgba(255,255,255,0.14)',
+                                backgroundColor: selectedMetalId === m.id ? 'rgba(56, 189, 248, 0.16)' : 'rgba(255,255,255,0.04)',
+                                color: '#ffffff',
+                                textAlign: 'left',
+                                cursor: 'pointer'
+                              }}
+                            >
+                              <div style={{ fontSize: '13px', fontWeight: '900', color: m.flameColor }}>{m.symbol}</div>
+                              <div style={{ fontSize: '11px', color: '#cbd5e1' }}>{m.name}</div>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {inspectorTab === 'about' && (
+                      <div style={{ fontSize: '12px', lineHeight: '1.5', color: '#cbd5e1' }}>
+                        <div style={{ fontWeight: '900', fontSize: '14px', color: '#38bdf8', marginBottom: '4px' }}>
+                          {selectedMetal.name} ({selectedMetal.symbol})
+                        </div>
+                        <div><strong>Màu ngọn lửa:</strong> <span style={{ color: selectedMetal.flameColor, fontWeight: '800' }}>{selectedMetal.flameName}</span></div>
+                        <div><strong>Tốc độ PƯ với nước:</strong> {selectedMetal.speed}</div>
+                        <p style={{ margin: '6px 0 0 0' }}>{selectedMetal.about}</p>
+                      </div>
+                    )}
+
+                    {inspectorTab === 'happened' && (
+                      <div style={{ fontSize: '12px', lineHeight: '1.5', color: '#e2e8f0' }}>
+                        <div style={{ padding: '6px 8px', borderRadius: '6px', backgroundColor: 'rgba(56, 189, 248, 0.15)', color: '#38bdf8', fontWeight: '800', marginBottom: '6px' }}>
+                          {selectedMetal.equation}
+                        </div>
+                        <p style={{ margin: 0 }}>{metalDropped || flameTestOn ? selectedMetal.happened : `Bấm "Thả ${selectedMetal.symbol}" hoặc "Thử màu ngọn lửa" ở thanh công cụ bên dưới để quan sát.`}</p>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* BOTTOM FLOATING ACTION DOCK */}
+                  <div style={{ position: 'absolute', bottom: '36px', left: '50%', transform: 'translateX(-50%)', display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 14px', borderRadius: '999px', backgroundColor: 'rgba(15, 23, 42, 0.88)', border: '1px solid rgba(255,255,255,0.18)', backdropFilter: 'blur(12px)', flexWrap: 'wrap', justifyContent: 'center', maxWidth: '94%', zIndex: 10 }}>
+                    <button type="button" onClick={handleResetAlkali} title="Làm lại" style={{ width: '32px', height: '32px', borderRadius: '50%', border: '1px solid rgba(255,255,255,0.2)', backgroundColor: 'transparent', color: '#ffffff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <RotateCcw size={14} />
+                    </button>
+                    <button type="button" onClick={handleDropMetal} style={{ padding: '7px 16px', borderRadius: '999px', border: 'none', background: 'linear-gradient(135deg, #4f46e5, #6366f1)', color: '#ffffff', fontWeight: '800', fontSize: '12.5px', cursor: 'pointer' }}>
+                      Thả {selectedMetal.symbol}
+                    </button>
+                    <button type="button" onClick={() => setAlkaliBurnerOn(b => !b)} style={{ padding: '7px 12px', borderRadius: '999px', border: '1px solid rgba(255,255,255,0.2)', backgroundColor: alkaliBurnerOn ? '#ea580c' : 'rgba(255,255,255,0.08)', color: '#ffffff', fontWeight: '700', fontSize: '12px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                      <Flame size={14} /> Đèn đốt
+                    </button>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#cbd5e1', fontSize: '11px', fontWeight: '700' }}>
+                      <span>Cường độ {burnerIntensity}%</span>
+                      <input type="range" min="10" max="100" value={burnerIntensity} onChange={e => setBurnerIntensity(Number(e.target.value))} style={{ width: '75px', accentColor: '#38bdf8' }} />
+                    </div>
+                    <button type="button" onClick={handleToggleFlameTest} style={{ padding: '7px 12px', borderRadius: '999px', border: '1px solid rgba(255,255,255,0.2)', backgroundColor: flameTestOn ? '#7c3aed' : 'rgba(255,255,255,0.08)', color: '#ffffff', fontWeight: '700', fontSize: '12px', cursor: 'pointer' }}>
+                      🔥 Thử màu ngọn lửa
+                    </button>
+                    <button type="button" onClick={handleRecordAlkali} style={{ padding: '7px 12px', borderRadius: '999px', border: 'none', backgroundColor: '#16a34a', color: '#ffffff', fontWeight: '800', fontSize: '12px', cursor: 'pointer' }}>
+                      💾 Ghi số liệu
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {/* ==================== LAB 1: TITRATION ==================== */}
               {labMode === 'titration' && (
@@ -1034,6 +1296,48 @@ export default function ChemistryVirtualLab() {
                       </div>
                     </div>
                   </div>
+                </div>
+              )}
+
+              {/* ==================== LAB 5: 3D MOLECULE BUILDER / VIEWER ==================== */}
+              {labMode === 'molecule' && (
+                <div style={{ backgroundColor: '#ffffff', borderRadius: '16px', padding: '20px', boxShadow: '0 4px 16px rgba(15,23,42,0.06)', border: '1px solid #e2e8f0' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '10px' }}>
+                    <div>
+                      <h3 style={{ margin: 0, fontSize: '16px', fontWeight: '800', color: '#0f766e' }}>
+                        Mô Hình Phân Tử 3D (Ball & Stick) — {MOLECULES_3D[selectedMoleculeKey]?.name}
+                      </h3>
+                      <div style={{ fontSize: '12.5px', color: '#475569' }}>
+                        Hình học không gian: <b>{MOLECULES_3D[selectedMoleculeKey]?.geometry}</b>
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                      {Object.keys(MOLECULES_3D).map(mk => (
+                        <button
+                          key={mk}
+                          type="button"
+                          onClick={() => { setSelectedMoleculeKey(mk); recordInteraction('VIEW_MOLECULE', { molecule: mk }); }}
+                          style={{
+                            padding: '6px 12px',
+                            borderRadius: '8px',
+                            border: selectedMoleculeKey === mk ? 'none' : '1px solid #cbd5e1',
+                            backgroundColor: selectedMoleculeKey === mk ? '#0f766e' : '#ffffff',
+                            color: selectedMoleculeKey === mk ? '#ffffff' : '#0f172a',
+                            fontWeight: '800',
+                            fontSize: '13px',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          {mk}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <Chemistry3DScene
+                    mode="molecule"
+                    height="410px"
+                    moleculeState={MOLECULES_3D[selectedMoleculeKey]}
+                  />
                 </div>
               )}
 
