@@ -18,7 +18,14 @@ import {
 } from 'lucide-react';
 import LabStudioShell, { useLabPresentation } from '../components/LabStudioShell';
 import UniversalThreeEngine from '../components/UniversalThreeEngine';
+import TextbookLabEngine from '../components/TextbookLabEngine';
 import { physicsSceneBuilder, computePhysicsMetrics } from '../lab3d/physicsSceneBuilder';
+import {
+  PHYSICS_TEXTBOOK_LABS,
+  PHYSICS_SAFETY_RULES,
+  PHYSICS_SAFETY_EMERGENCY,
+  PHYSICS_SAFETY_QUIZ
+} from '../data/physicsTextbookLabs';
 import { playClickSound, playSuccessSound } from '../utils/labSoundEffects';
 
 const PHYSICS_TOPICS = [
@@ -614,7 +621,7 @@ function PhysicsStageContent({
   );
 }
 
-export default function PhysicsVirtualLab() {
+function PhysicsFreePlayground() {
   const [searchParams] = useSearchParams();
   const initialTopic = searchParams.get('topic');
   const validIds = PHYSICS_TOPICS.map((t) => t.id);
@@ -956,3 +963,58 @@ const svgBox = {
   borderRadius: '12px',
   border: '1px solid rgba(148, 163, 184, 0.2)'
 };
+
+function renderPhysicsMetricsStrip(sceneType, m) {
+  if (!m) return null;
+  const chips = [];
+  if (sceneType === 'mechanics') {
+    chips.push(['Trọng lực P', `${m.P} N`], ['Lực kéo Px', `${m.Px} N`], ['Ma sát Fms', `${m.Fms} N`], ['Gia tốc a', `${m.a} m/s²`]);
+  } else if (sceneType === 'motion') {
+    chips.push(['vx', `${m.vx} m/s`], ['vy', `${m.vy} m/s`], ['Độ cao Hmax', `${m.Hmax} m`], ['Tầm xa L', `${m.L} m`]);
+  } else if (sceneType === 'oscillation') {
+    chips.push(['Chu kì T', `${m.T} s`], ['Tần số f', `${m.f} Hz`], ['ω', `${m.omega} rad/s`]);
+  } else if (sceneType === 'waves') {
+    chips.push(['Bước sóng λ', `${m.lambda} m`], ['Chu kì T', `${m.T} s`], ['v_max', `${m.vMax} m/s`]);
+  } else if (sceneType === 'circuit') {
+    chips.push(['R_tđ', `${m.Rtd} Ω`], ['Dòng chính I', `${m.I} A`], ['U₁ / U₂', `${m.U1}V / ${m.U2}V`], ['Công suất P', `${m.P} W`]);
+  } else if (sceneType === 'ohm') {
+    chips.push(['Dòng điện I', `${m.I} A`], ['Công suất P', `${m.P} W`], ['Độ dẫn 1/R', `${m.conductance} S`]);
+  } else if (sceneType === 'optics_prism') {
+    chips.push(['r_đỏ', `${m.rRed}°`], ['r_tím', `${m.rViolet}°`], ['Góc tách Δr', `${m.spreadDeg}°`]);
+  } else if (sceneType === 'lens') {
+    chips.push(['Vị trí ảnh d′', m.dPrime === '∞' ? '∞' : `${m.dPrime} cm`], ['Độ phóng đại k', `${m.k}`], ['Độ tụ D', `${m.D} dp`], ['Tính chất', m.nature]);
+  } else if (sceneType === 'magnetic') {
+    chips.push(['Cảm ứng từ B', `${m.BmT} mT`], ['Mật độ n', `${m.nDensity} v/m`]);
+  }
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '8px' }}>
+      {chips.map(([k, v]) => (
+        <div key={k} style={{ backgroundColor: '#f8fafc', border: '1px solid #d5dce4', borderRadius: '8px', padding: '7px 10px' }}>
+          <div style={{ fontSize: '11.5px', color: '#42526a', fontWeight: '700' }}>{k}</div>
+          <div style={{ fontSize: '15px', color: '#0b57b8', fontWeight: '900' }}>{v}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export default function PhysicsVirtualLab() {
+  return (
+    <TextbookLabEngine
+      subjectName="Phòng Thí Nghiệm Vật Lí 10 · 11 · 12"
+      subjectSubtitle="18 Thí nghiệm SGK Vật lí 3D • Quy trình 4 bước, Phim 3D có phụ đề & Bàn thao tác trực quan"
+      subjectCode="physics"
+      storageKey="cbq_tb_physics"
+      accentColor="#0b57b8"
+      grades={[10, 11, 12]}
+      experiments={PHYSICS_TEXTBOOK_LABS}
+      safetyRules={PHYSICS_SAFETY_RULES}
+      safetyEmergency={PHYSICS_SAFETY_EMERGENCY}
+      safetyQuiz={PHYSICS_SAFETY_QUIZ}
+      sceneBuilder={physicsSceneBuilder}
+      computeMetrics={computePhysicsMetrics}
+      renderMetricsStrip={renderPhysicsMetricsStrip}
+      freeLabSlot={<PhysicsFreePlayground />}
+    />
+  );
+}

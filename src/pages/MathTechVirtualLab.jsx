@@ -15,7 +15,14 @@ import {
 } from 'lucide-react';
 import LabStudioShell, { useLabPresentation } from '../components/LabStudioShell';
 import UniversalThreeEngine from '../components/UniversalThreeEngine';
+import TextbookLabEngine from '../components/TextbookLabEngine';
 import { mathTechSceneBuilder, computeGeometryMetrics } from '../lab3d/mathTechSceneBuilder';
+import {
+  MATHTECH_TEXTBOOK_LABS,
+  MATHTECH_SAFETY_RULES,
+  MATHTECH_SAFETY_EMERGENCY,
+  MATHTECH_SAFETY_QUIZ
+} from '../data/mathTechTextbookLabs';
 import { playClickSound, playSuccessSound } from '../utils/labSoundEffects';
 
 const MATH_TECH_TOPICS = [
@@ -487,7 +494,7 @@ function MathTechStage({
   );
 }
 
-export default function MathTechVirtualLab() {
+function MathTechFreePlayground() {
   const [searchParams] = useSearchParams();
   const initialTopic = searchParams.get('topic');
   const validIds = MATH_TECH_TOPICS.map((t) => t.id);
@@ -678,3 +685,67 @@ const tabBtn = (active, bg) => ({
 });
 const lbl = { display: 'block', fontSize: '12.5px', color: '#cbd5e1', marginBottom: '4px' };
 const selStyle = { width: '100%', padding: '8px 10px', borderRadius: '8px', border: '1px solid rgba(148,163,184,0.3)', backgroundColor: 'rgba(2,6,23,0.75)', color: '#f8fafc', fontWeight: 'bold' };
+
+function renderMathTechMetricsStrip(sceneType, m, params) {
+  if (!m && sceneType !== 'logic') return null;
+  const chips = [];
+  if (sceneType === 'pyramid_regular') {
+    chips.push(['Thể tích V', `${m.volume}`], ['Trung đoạn SM', `${m.slant}`], ['S_thiết diện', `${m.sectionArea}`], ['R_ngoại tiếp', `${m.circumR}`]);
+  } else if (sceneType === 'pyramid_sa_perp') {
+    chips.push(['Thể tích V', `${m.volume}`], ['d(A, (SBC))', `${m.distAtoSBC}`], ['Cạnh SC', `${m.scLen}`], ['R_ngoại tiếp', `${m.circumR}`]);
+  } else if (sceneType === 'prism_tri') {
+    chips.push(['S_đáy', `${m.baseArea}`], ['Thể tích V', `${m.volume}`], ['R_ngoại tiếp', `${m.circumR}`]);
+  } else if (sceneType === 'cube_box') {
+    chips.push(['Thể tích V', `${m.volume}`], ['Đường chéo D', `${m.diagonal}`], ['R_ngoại tiếp', `${m.circumR}`]);
+  } else if (sceneType === 'cone_rot') {
+    chips.push(['Đường sinh l', `${m.slant}`], ['S_xq', `${m.lateralArea}`], ['Thể tích V', `${m.volume}`], ['S_td qua trục', `${m.axialSectionArea}`]);
+  } else if (sceneType === 'cylinder_rot') {
+    chips.push(['S_xq', `${m.lateralArea}`], ['Thể tích V', `${m.volume}`], ['Bề rộng w', `${m.sectionWidth}`], ['S_td // trục', `${m.sectionArea}`]);
+  } else if (sceneType === 'sphere_section') {
+    chips.push(['Diện tích S', `${m.surfaceArea}`], ['Thể tích V', `${m.volume}`], ['r giao tuyến', `${m.rCircle}`], ['Vị trí', m.status]);
+  } else if (sceneType === 'oxyz_vector') {
+    chips.push(['Tích vô hướng u·v', `${m.dot}`], ['Góc θ', `${m.angleDeg}°`], ['Tích có hướng [u,v]', `(${(m.cross || []).join(', ')})`], ['S_hình bình hành', `${m.parallelogramArea}`]);
+  } else if (sceneType === 'logic') {
+    const g = params?.gate || 'AND';
+    const a = !!params?.inA;
+    const b = !!params?.inB;
+    const out = g === 'AND' ? a && b : g === 'OR' ? a || b : g === 'XOR' ? a !== b : !(a && b);
+    chips.push(['Cổng Logic', g], ['Đầu vào (A, B)', `(${a ? 1 : 0}, ${b ? 1 : 0})`], ['Đầu ra LED', out ? '1 (SÁNG)' : '0 (TẮT)']);
+  }
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '8px' }}>
+      {chips.map(([k, v]) => (
+        <div key={k} style={{ backgroundColor: '#fff7ed', border: '1px solid #fed7aa', borderRadius: '8px', padding: '7px 10px' }}>
+          <div style={{ fontSize: '11.5px', color: '#7c2d12', fontWeight: '700' }}>{k}</div>
+          <div style={{ fontSize: '14.5px', color: '#9a3412', fontWeight: '900' }}>{v}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export default function MathTechVirtualLab() {
+  return (
+    <TextbookLabEngine
+      subjectName="Hình Học Không Gian 11–12 & Công Nghệ 12"
+      subjectSubtitle="12 Bài Thực Hành 3D Chuyên Sâu • Thiết diện, Khoảng cách, Mặt cầu, Hệ tọa độ Oxyz & Mạch Logic"
+      subjectCode="math"
+      storageKey="cbq_tb_mathtech"
+      accentColor="#9a3412"
+      grades={[11, 12, 13]}
+      gradeLabels={{
+        11: 'Toán 11 (Hình KG)',
+        12: 'Toán 12 (Tròn xoay & Oxyz)',
+        13: 'Công nghệ 12 (Mạch Logic)'
+      }}
+      experiments={MATHTECH_TEXTBOOK_LABS}
+      safetyRules={MATHTECH_SAFETY_RULES}
+      safetyEmergency={MATHTECH_SAFETY_EMERGENCY}
+      safetyQuiz={MATHTECH_SAFETY_QUIZ}
+      sceneBuilder={mathTechSceneBuilder}
+      computeMetrics={computeGeometryMetrics}
+      renderMetricsStrip={renderMathTechMetricsStrip}
+      freeLabSlot={<MathTechFreePlayground />}
+    />
+  );
+}

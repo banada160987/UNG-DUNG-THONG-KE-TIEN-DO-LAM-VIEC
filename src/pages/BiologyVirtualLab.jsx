@@ -16,7 +16,14 @@ import {
 } from 'lucide-react';
 import LabStudioShell, { useLabPresentation } from '../components/LabStudioShell';
 import UniversalThreeEngine from '../components/UniversalThreeEngine';
+import TextbookLabEngine from '../components/TextbookLabEngine';
 import { biologySceneBuilder, computeBiologyMetrics, ORGANELLE_INFO } from '../lab3d/biologySceneBuilder';
+import {
+  BIOLOGY_TEXTBOOK_LABS,
+  BIOLOGY_SAFETY_RULES,
+  BIOLOGY_SAFETY_EMERGENCY,
+  BIOLOGY_SAFETY_QUIZ
+} from '../data/biologyTextbookLabs';
 import { playClickSound, playSuccessSound } from '../utils/labSoundEffects';
 
 const BIOLOGY_TOPICS = [
@@ -420,7 +427,7 @@ function BiologyStageContent({
   );
 }
 
-export default function BiologyVirtualLab() {
+function BiologyFreePlayground() {
   const [searchParams] = useSearchParams();
   const initialTopic = searchParams.get('topic');
   const validIds = BIOLOGY_TOPICS.map((t) => t.id);
@@ -650,3 +657,56 @@ const metricChip = {
   color: '#86efac',
   fontSize: '13px'
 };
+
+function renderBiologyMetricsStrip(sceneType, m) {
+  if (!m) return null;
+  const chips = [];
+  if (sceneType === 'dna') {
+    chips.push(['Số cặp bazơ', `${m.pairs} cặp`], ['Tổng Nuclêôtit', `${m.totalNu} Nu`], ['Chiều dài L', `${m.lengthAngstrom} Å`], ['Chu kì xoắn', `${m.turns} vòng`]);
+  } else if (sceneType === 'rna') {
+    chips.push(['Đơn phân mARN', 'A, U, G, X'], ['Cấu trúc', '1 mạch đơn'], ['Số bộ ba (codon)', `${Math.round((m.pairs || 18) / 3)} codon`]);
+  } else if (sceneType === 'photosynthesis') {
+    chips.push(['Tốc độ thải O₂', `${m.o2Rate}%`], ['Hiệu suất ATP/NADPH', `${m.atpRate || m.o2Rate}%`], ['Yếu tố giới hạn', m.limitingFactor || 'Ánh sáng / CO₂']);
+  } else if (sceneType === 'respiration') {
+    chips.push(['Tổng ATP', `${m.totalATP} ATP`], ['Khí CO₂ tạo ra', `${m.co2Produced} phân tử`], ['Hiệu suất', m.efficiency || (m.totalATP >= 30 ? 'Hiếu khí (~32 ATP/Glu)' : 'Kị khí (2 ATP/Glu)')]);
+  } else if (sceneType === 'physiology') {
+    chips.push(['Lưu lượng tim', `${m.cardiacOutput} L/phút`], ['Thể tích tâm thu', '70 mL/nhịp']);
+  } else if (sceneType === 'mitosis') {
+    chips.push(['Kết quả phân bào', '2 tế bào con (2n)'], ['Bản chất', 'Giữ nguyên bộ NST 2n']);
+  } else if (sceneType === 'meiosis') {
+    chips.push(['Kết quả phân bào', '4 giao tử đơn bội (n)'], ['Bản chất', 'Giảm một nửa bộ NST']);
+  } else {
+    chips.push(['Chế độ quan sát', 'Mô hình 3D xoay 360°'], ['Tương tác', 'Chạm bào quan để xem chú thích']);
+  }
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '8px' }}>
+      {chips.map(([k, v]) => (
+        <div key={k} style={{ backgroundColor: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '8px', padding: '7px 10px' }}>
+          <div style={{ fontSize: '11.5px', color: '#166534', fontWeight: '700' }}>{k}</div>
+          <div style={{ fontSize: '14.5px', color: '#0b6b41', fontWeight: '900' }}>{v}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export default function BiologyVirtualLab() {
+  return (
+    <TextbookLabEngine
+      subjectName="Phòng Thí Nghiệm Sinh Học 10 · 11 · 12"
+      subjectSubtitle="15 Thí nghiệm SGK Sinh học 3D • Mô hình tế bào, ADN/ARN, Nguyên–Giảm phân, Quang hợp & Sinh lí"
+      subjectCode="biology"
+      storageKey="cbq_tb_biology"
+      accentColor="#0b6b41"
+      grades={[10, 11, 12]}
+      experiments={BIOLOGY_TEXTBOOK_LABS}
+      safetyRules={BIOLOGY_SAFETY_RULES}
+      safetyEmergency={BIOLOGY_SAFETY_EMERGENCY}
+      safetyQuiz={BIOLOGY_SAFETY_QUIZ}
+      sceneBuilder={biologySceneBuilder}
+      computeMetrics={computeBiologyMetrics}
+      renderMetricsStrip={renderBiologyMetricsStrip}
+      freeLabSlot={<BiologyFreePlayground />}
+    />
+  );
+}

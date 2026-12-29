@@ -601,6 +601,21 @@ export default function ChemistryVirtualLab() {
           </div>
 
           <div style={{ display: 'flex', gap: '7px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <a
+              href="/labs/hoa-10-11-12.html"
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{
+                padding: '6px 13px', borderRadius: '9px',
+                border: '1px solid #d3156b',
+                backgroundColor: '#d3156b',
+                color: '#ffffff',
+                fontWeight: '900', fontSize: '12.5px', textDecoration: 'none',
+                display: 'inline-flex', alignItems: 'center', gap: '5px'
+              }}
+            >
+              📚 79 Thí Nghiệm SGK Hóa 10–11–12
+            </a>
             <button
               type="button"
               onClick={() => {
