@@ -4,11 +4,11 @@ import { ArrowLeft, FlaskConical, Atom, Beaker, Sparkles, Microscope, Cpu, Calcu
 const BIO_CHEM_LABS = [
   {
     title: 'Phòng thí nghiệm Hóa học ảo (3D Studio)',
-    desc: 'Kim loại kiềm, Thử màu ngọn lửa Bunsen, Chuẩn độ pH & Ống nghiệm phản ứng 3D',
+    desc: 'Kéo–thả kim loại kiềm vào ống nghiệm 3D, tia lửa & âm thanh, Thử màu ngọn lửa Bunsen, Chuẩn độ pH & 5 chế độ Learning Engine',
     to: '/phong-thi-nghiem-hoa?tab=alkali',
     bg: 'linear-gradient(135deg, #0f766e 0%, #0d9488 100%)',
     icon: FlaskConical,
-    badge: '3D Astra-Style • Sẵn sàng'
+    badge: '3D Kéo-Thả • 5 Chế độ'
   },
   {
     title: 'Bảng tuần hoàn & Mô hình Bohr 3D',
@@ -35,23 +35,23 @@ const BIO_CHEM_LABS = [
     badge: 'LabXchange • Sẵn sàng'
   },
   {
-    title: 'Phòng thí nghiệm Sinh học 3D',
-    desc: 'Xoắn kép ADN 3D, Tế bào nhân thực động/thực vật & Chu kì Nguyên phân 3D',
+    title: 'Phòng thí nghiệm Sinh học 3D (9 Chuyên đề)',
+    desc: 'Cấu trúc tế bào, Bào quan, ADN, ARN, Nguyên phân, Giảm phân, Quang hợp, Hô hấp tế bào & Sinh lí TV–ĐV (click tương tác & chú thích 3D)',
     to: '/phong-thi-nghiem-sinh-hoc',
     bg: 'linear-gradient(135deg, #15803d 0%, #16a34a 100%)',
     icon: Microscope,
-    badge: '3D WebGL • Sẵn sàng'
+    badge: '9 Chuyên đề • 5 Chế độ'
   }
 ];
 
 const MATH_PHYS_TECH_LABS = [
   {
-    title: 'Phòng thí nghiệm Vật lí 3D',
-    desc: 'Con lắc đơn 3D, Mạch điện Định luật Ôm có LCD & Thấu kính quang học 3D',
+    title: 'Phòng thí nghiệm Vật lí 3D (9 Chuyên đề)',
+    desc: 'Cơ học, Chuyển động, Dao động, Sóng, Mạch điện, Định luật Ôm, Quang học, Thấu kính & Từ trường — kèm thiết bị đo, đồ thị & công thức',
     to: '/phong-thi-nghiem-vat-ly',
     bg: 'linear-gradient(135deg, #1e293b 0%, #0369a1 100%)',
     icon: Compass,
-    badge: '3D WebGL • Sẵn sàng'
+    badge: '9 Chuyên đề • 5 Chế độ'
   },
   {
     title: 'Toán học trực quan & Hình học 3D',

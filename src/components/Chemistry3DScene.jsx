@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { RotateCw, ZoomIn, ZoomOut, RefreshCw } from 'lucide-react';
+import { disposeObject3D } from './UniversalThreeEngine';
 
 const parseRgbaToHexAndOpacity = (rgbaStr, fallbackHex = '#38bdf8', fallbackOp = 0.72) => {
   if (!rgbaStr) return { hex: fallbackHex, opacity: fallbackOp };
@@ -164,13 +165,15 @@ export default function Chemistry3DScene({
   alkaliState = {},
   moleculeState = {},
   height = '500px',
-  showCallouts = true
+  showCallouts = true,
+  onDropChemical
 }) {
   const mountRef = useRef(null);
   const calloutsContainerRef = useRef(null);
   const sceneRef = useRef(null);
   const [autoSpin, setAutoSpin] = useState(false);
   const autoSpinRef = useRef(false);
+  const [isDragOver, setIsDragOver] = useState(false);
   const [webglError, setWebglError] = useState(false);
 
   const stateRef = useRef({ mode, titrationState, reactionState, periodicState, alkaliState, moleculeState, showCallouts });
@@ -249,6 +252,7 @@ export default function Chemistry3DScene({
       zoom: 1,
       fit: 8.6,
       bubbles: [],
+      sparks: [],
       drops: [],
       flames: [],
       electrons: [],
@@ -339,6 +343,20 @@ export default function Chemistry3DScene({
         b.mesh.position.y = b.minY + b.phase * (b.maxY - b.minY);
       });
 
+      camState.sparks.forEach(sp => {
+        sp.phase = (sp.phase + dt * sp.speed) % 1;
+        sp.mesh.position.set(
+          sp.origin[0] + sp.vx * sp.phase,
+          sp.origin[1] + sp.vy * sp.phase - 0.55 * sp.phase * sp.phase * (sp.gravity ? 1 : 0),
+          sp.origin[2] + sp.vz * sp.phase
+        );
+        const s = sp.isSmoke ? 0.6 + sp.phase * 1.4 : Math.max(0.15, 1 - sp.phase);
+        sp.mesh.scale.setScalar(s);
+        if (sp.mesh.material && 'opacity' in sp.mesh.material) {
+          sp.mesh.material.opacity = sp.isSmoke ? (1 - sp.phase) * 0.42 : (1 - sp.phase) * 0.95;
+        }
+      });
+
       camState.drops.forEach(dr => {
         dr.phase = (dr.phase + dt * 2.1) % 1;
         dr.mesh.position.y = dr.startY - dr.phase * (dr.startY - dr.endY);
@@ -388,6 +406,7 @@ export default function Chemistry3DScene({
       dom.removeEventListener('pointerup', onPointerUp);
       dom.removeEventListener('pointercancel', onPointerUp);
       dom.removeEventListener('wheel', onWheel);
+      disposeObject3D(root);
       Object.values(textures).forEach(t => t.dispose());
       envTex.dispose();
       roomEnv.dispose();
@@ -407,9 +426,12 @@ export default function Chemistry3DScene({
     camState.lastKey = stateKey;
 
     while (root.children.length > 0) {
-      root.remove(root.children[0]);
+      const child = root.children[0];
+      root.remove(child);
+      disposeObject3D(child);
     }
     camState.bubbles = [];
+    camState.sparks = [];
     camState.drops = [];
     camState.flames = [];
     camState.electrons = [];
@@ -995,6 +1017,46 @@ export default function Chemistry3DScene({
               speed: 0.75 + (i % 3) * 0.25
             });
           }
+
+          // 3D Sparks & Rising Vapor/Smoke Particles for vigorous alkali reaction
+          const sparkCount = ['K', 'Rb', 'Cs', 'Na'].includes(metal.symbol) ? 14 : 6;
+          for (let i = 0; i < sparkCount; i++) {
+            const ang = (i / sparkCount) * Math.PI * 2;
+            const spark = new THREE.Mesh(
+              new THREE.SphereGeometry(0.022, 8, 6),
+              new THREE.MeshBasicMaterial({ color: metal.flameColor || '#facc15', transparent: true, opacity: 0.95 })
+            );
+            root.add(spark);
+            camState.sparks.push({
+              mesh: spark,
+              origin: [0, tubeLift + 0.95, 0],
+              vx: Math.cos(ang) * (0.28 + (i % 3) * 0.12),
+              vy: 0.65 + (i % 4) * 0.18,
+              vz: Math.sin(ang) * (0.28 + (i % 3) * 0.12),
+              phase: (i * 0.17) % 1,
+              speed: 1.45,
+              gravity: true,
+              isSmoke: false
+            });
+          }
+          for (let i = 0; i < 8; i++) {
+            const puff = new THREE.Mesh(
+              new THREE.SphereGeometry(0.09, 10, 8),
+              new THREE.MeshBasicMaterial({ color: '#e2e8f0', transparent: true, opacity: 0.35 })
+            );
+            root.add(puff);
+            camState.sparks.push({
+              mesh: puff,
+              origin: [0, tubeLift + 1.1, 0],
+              vx: Math.sin(i * 2.1) * 0.18,
+              vy: 1.35 + (i % 3) * 0.2,
+              vz: Math.cos(i * 1.7) * 0.18,
+              phase: (i * 0.13) % 1,
+              speed: 0.65,
+              gravity: false,
+              isSmoke: true
+            });
+          }
         }
       }
 
@@ -1184,9 +1246,46 @@ export default function Chemistry3DScene({
     );
   }
 
+  const handleDragOver = (e) => {
+    if (!onDropChemical) return;
+    e.preventDefault();
+    if (!isDragOver) setIsDragOver(true);
+  };
+
+  const handleDragLeave = () => {
+    if (isDragOver) setIsDragOver(false);
+  };
+
+  const handleDrop = (e) => {
+    if (!onDropChemical) return;
+    e.preventDefault();
+    setIsDragOver(false);
+    const payload = e.dataTransfer?.getData('text/plain');
+    if (payload) onDropChemical(payload);
+  };
+
   return (
-    <div style={{ position: 'relative', borderRadius: '14px', overflow: 'hidden', border: '1.5px solid #cbd5e1', backgroundColor: '#1e293b' }}>
+    <div
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+      style={{
+        position: 'relative',
+        borderRadius: '14px',
+        overflow: 'hidden',
+        border: isDragOver ? '2.5px dashed #38bdf8' : '1.5px solid #cbd5e1',
+        backgroundColor: '#1e293b'
+      }}
+    >
       <div ref={mountRef} style={{ width: '100%', height, touchAction: 'none' }} />
+
+      {isDragOver && (
+        <div style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(2, 132, 199, 0.22)', display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none', zIndex: 20 }}>
+          <div style={{ padding: '10px 18px', borderRadius: '12px', backgroundColor: 'rgba(15,23,42,0.9)', color: '#38bdf8', fontWeight: '900', fontSize: '14px', border: '1.5px solid #38bdf8' }}>
+            🧪 Thả hóa chất vào ống nghiệm 3D!
+          </div>
+        </div>
+      )}
 
       {/* 3D CALLOUT LABELS (ASTRA AI STYLE) */}
       {showCallouts && mode === 'alkali_flame' && (

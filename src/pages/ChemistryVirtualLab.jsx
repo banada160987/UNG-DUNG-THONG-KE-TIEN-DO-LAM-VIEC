@@ -3,9 +3,19 @@ import { Link, useSearchParams } from 'react-router-dom';
 import {
   FlaskConical, Atom, Beaker, Plus, Trash2, CheckCircle2,
   Droplets, Flame, RotateCcw, ClipboardList, Award, BookOpen,
-  Play, Pause, Save, Eye, Sparkles, ArrowLeft, Activity, Box, Shapes
+  Play, Pause, Save, Eye, Sparkles, ArrowLeft, Activity, Box, Shapes,
+  Volume2, VolumeX, Compass, ListChecks, Trophy, FileQuestion, BarChart3
 } from 'lucide-react';
 import Chemistry3DScene from '../components/Chemistry3DScene';
+import {
+  isLabSoundEnabled,
+  setLabSoundEnabled,
+  playDropSound,
+  playFizzSound,
+  playFlameSound,
+  playClickSound,
+  playSuccessSound
+} from '../utils/labSoundEffects';
 import {
   fetchChemistryLessons,
   createChemistryLesson,
@@ -44,6 +54,8 @@ export default function ChemistryVirtualLab() {
 
   // Main Navigation & Data
   const [activeWorkspace, setActiveWorkspace] = useState('lab'); // 'lab' | 'records'
+  const [learningMode, setLearningMode] = useState('free'); // 'free' | 'guided' | 'challenge' | 'assessment' | 'results'
+  const [soundOn, setSoundOn] = useState(() => isLabSoundEnabled());
   const [labMode, setLabMode] = useState(() => {
     if (initialTab === 'alkali') return 'alkali_flame';
     if (['titration', 'reaction', 'periodic', 'molecule', 'alkali_flame'].includes(initialTab)) return initialTab;
@@ -276,16 +288,27 @@ export default function ChemistryVirtualLab() {
     return Number(t.toFixed(1));
   }, [metalDropped, selectedMetal, alkaliBurnerOn, burnerIntensity]);
 
-  const handleDropMetal = () => {
+  const handleDropMetal = (metalOverrideId) => {
+    const targetMetal = metalOverrideId
+      ? (FLAME_METALS.find(m => m.id === metalOverrideId) || selectedMetal)
+      : selectedMetal;
+    if (metalOverrideId && targetMetal.id !== selectedMetalId) {
+      setSelectedMetalId(targetMetal.id);
+    }
     setMetalDropped(true);
     setInspectorTab('happened');
-    recordInteraction('DROP_METAL', { metal: selectedMetal.id, equation: selectedMetal.equation });
+    playDropSound();
+    if (targetMetal.waterReacts) {
+      setTimeout(() => playFizzSound(), 180);
+    }
+    recordInteraction('DROP_METAL', { metal: targetMetal.id, equation: targetMetal.equation });
   };
 
   const handleToggleFlameTest = () => {
     setFlameTestOn(f => {
       const next = !f;
       if (next) {
+        playFlameSound();
         setInspectorTab('happened');
         recordInteraction('FLAME_TEST', { metal: selectedMetal.id, flameColor: selectedMetal.flameName });
       }
@@ -457,8 +480,30 @@ export default function ChemistryVirtualLab() {
   const currentDotX = 32 + (addedVol / 50) * 248;
   const currentDotY = 145 - (currentPH / 14) * 125;
 
+  const chemChallengePassed = useMemo(() => {
+    if (labMode === 'alkali_flame') return metalDropped && alkaliGasVol > 0;
+    if (labMode === 'titration') return Math.abs(currentPH - 7) <= 0.6;
+    if (labMode === 'reaction') return Boolean(reactionMixed && reactionResult?.reacted);
+    if (labMode === 'periodic') return selectedElement.z >= 11;
+    return true;
+  }, [labMode, metalDropped, alkaliGasVol, currentPH, reactionMixed, reactionResult, selectedElement.z]);
+
+  const handleSwitchLearningMode = (m) => {
+    playClickSound();
+    setLearningMode(m);
+    if (m === 'results') setActiveWorkspace('records');
+    else setActiveWorkspace('lab');
+  };
+
   return (
     <div style={{ minHeight: '100vh', backgroundColor: '#f1f5f9', fontFamily: 'system-ui, -apple-system, sans-serif', color: '#0f172a' }}>
+      <style>{`
+        @media (max-width: 960px) {
+          .cbq-chem-grid {
+            grid-template-columns: 1fr !important;
+          }
+        }
+      `}</style>
       {/* TOP NAVIGATION HEADER */}
       <header style={{
         background: 'linear-gradient(135deg, #0f172a 0%, #1e3a8a 55%, #0369a1 100%)',
@@ -488,7 +533,32 @@ export default function ChemistryVirtualLab() {
           <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
             <button
               type="button"
-              onClick={() => setActiveWorkspace('lab')}
+              onClick={() => {
+                const next = !soundOn;
+                setSoundOn(next);
+                setLabSoundEnabled(next);
+                if (next) playClickSound();
+              }}
+              style={{
+                padding: '8px 12px',
+                borderRadius: '10px',
+                border: '1px solid rgba(255,255,255,0.28)',
+                backgroundColor: soundOn ? 'rgba(34,197,94,0.24)' : 'rgba(15,23,42,0.35)',
+                color: '#ffffff',
+                fontWeight: '700',
+                fontSize: '12.5px',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '5px'
+              }}
+            >
+              {soundOn ? <Volume2 size={15} /> : <VolumeX size={15} />}
+              {soundOn ? 'Âm thanh: Bật' : 'Âm thanh: Tắt'}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSwitchLearningMode('free')}
               style={{
                 padding: '9px 16px',
                 borderRadius: '10px',
@@ -507,7 +577,7 @@ export default function ChemistryVirtualLab() {
             </button>
             <button
               type="button"
-              onClick={() => setActiveWorkspace('records')}
+              onClick={() => handleSwitchLearningMode('results')}
               style={{
                 padding: '9px 16px',
                 borderRadius: '10px',
@@ -530,7 +600,7 @@ export default function ChemistryVirtualLab() {
 
       <main style={{ maxWidth: '1400px', margin: '0 auto', padding: '20px' }}>
         {activeWorkspace === 'lab' ? (
-          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(280px, 330px) 1fr', gap: '20px', alignItems: 'start' }}>
+          <div className="cbq-chem-grid" style={{ display: 'grid', gridTemplateColumns: 'minmax(280px, 330px) 1fr', gap: '20px', alignItems: 'start' }}>
             {/* LEFT SIDEBAR: LESSONS FROM DATABASE */}
             <aside style={{ backgroundColor: '#ffffff', borderRadius: '16px', padding: '16px', boxShadow: '0 4px 16px rgba(15,23,42,0.06)', border: '1px solid #e2e8f0' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
@@ -642,6 +712,69 @@ export default function ChemistryVirtualLab() {
             {/* MAIN LAB CANVAS + SUBMISSION */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
               {/* LAB MODULE SWITCHER */}
+              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', backgroundColor: '#0f172a', padding: '10px 14px', borderRadius: '12px', alignItems: 'center' }}>
+                {[
+                  { id: 'free', label: 'Free Exploration', icon: Compass },
+                  { id: 'guided', label: 'Guided Experiment', icon: ListChecks },
+                  { id: 'challenge', label: 'Challenge Mode', icon: Trophy },
+                  { id: 'assessment', label: 'Assessment', icon: FileQuestion },
+                  { id: 'results', label: 'Results', icon: BarChart3 }
+                ].map((m) => {
+                  const IconC = m.icon;
+                  const act = learningMode === m.id;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => handleSwitchLearningMode(m.id)}
+                      style={{
+                        padding: '6px 11px',
+                        borderRadius: '999px',
+                        border: act ? '1.5px solid #38bdf8' : '1px solid rgba(255,255,255,0.2)',
+                        backgroundColor: act ? '#38bdf8' : 'rgba(255,255,255,0.06)',
+                        color: act ? '#0f172a' : '#e2e8f0',
+                        fontSize: '12px',
+                        fontWeight: '800',
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '5px'
+                      }}
+                    >
+                      <IconC size={13} /> {m.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {learningMode === 'guided' && (
+                <div style={{ backgroundColor: '#eff6ff', border: '1.5px solid #93c5fd', borderRadius: '12px', padding: '12px 14px', fontSize: '12.5px', color: '#1e3a8a' }}>
+                  <b>📋 Guided Experiment:</b> Bước 1: Kéo thả thẻ kim loại từ bảng bên phải vào ống nghiệm 3D (hoặc bấm nút Thả) → Bước 2: Quan sát khí H₂, nhiệt kế & bật Đèn đốt thử màu ngọn lửa → Bước 3: Bấm Ghi số liệu & Nộp kết quả lên Database.
+                </div>
+              )}
+
+              {learningMode === 'challenge' && (
+                <div style={{ backgroundColor: chemChallengePassed ? '#f0fdf4' : '#fffbeb', border: `1.5px solid ${chemChallengePassed ? '#22c55e' : '#f59e0b'}`, borderRadius: '12px', padding: '12px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                  <div style={{ fontSize: '13px', color: '#1e293b' }}>
+                    <b>🏆 Challenge Mode:</b>{' '}
+                    {labMode === 'alkali_flame'
+                      ? 'Kéo thả một kim loại kiềm vào nước tạo ra khí Hiđro (H₂ > 0 mL).'
+                      : labMode === 'titration'
+                        ? 'Chuẩn độ đến điểm tương đương trung hòa (pH trong khoảng 6.4 – 7.6).'
+                        : 'Thực hiện trộn hóa chất tạo thành phản ứng có hiện tượng rõ rệt.'}
+                  </div>
+                  <span style={{ padding: '5px 12px', borderRadius: '999px', backgroundColor: chemChallengePassed ? '#16a34a' : '#f59e0b', color: '#ffffff', fontWeight: '800', fontSize: '12px' }}>
+                    {chemChallengePassed ? '✅ ĐÃ HOÀN THÀNH' : '🎯 Đang thử thách...'}
+                  </span>
+                </div>
+              )}
+
+              {learningMode === 'assessment' && (
+                <div style={{ backgroundColor: '#f0f9ff', border: '1.5px solid #38bdf8', borderRadius: '12px', padding: '12px 14px', fontSize: '12.5px', color: '#0c4a6e' }}>
+                  <b>📝 Assessment Mode:</b> Trả lời các câu hỏi trắc nghiệm và điền nhận xét ở khung <b>Bảng Số Liệu & Nộp Kết Quả</b> bên dưới để hệ thống tự chấm điểm thang 10 và lưu lên Database!
+                </div>
+              )}
+
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', backgroundColor: '#ffffff', padding: '12px 16px', borderRadius: '14px', boxShadow: '0 4px 16px rgba(15,23,42,0.05)', border: '1px solid #e2e8f0' }}>
                 <button
                   type="button"
@@ -768,6 +901,7 @@ export default function ChemistryVirtualLab() {
                     mode="alkali_flame"
                     height="520px"
                     showCallouts={true}
+                    onDropChemical={(metalId) => handleDropMetal(metalId)}
                     alkaliState={{
                       metal: selectedMetal,
                       dropped: metalDropped,
@@ -842,12 +976,20 @@ export default function ChemistryVirtualLab() {
                             </button>
                           ))}
                         </div>
+                        <div style={{ fontSize: '10.5px', color: '#94a3b8', marginBottom: '6px' }}>
+                          🖱️ Kéo thả thẻ kim loại trực tiếp vào ống nghiệm 3D hoặc click chọn:
+                        </div>
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px' }}>
                           {FLAME_METALS.filter(m => m.group === metalGroupFilter).map(m => (
                             <button
                               key={m.id}
                               type="button"
-                              onClick={() => { setSelectedMetalId(m.id); setMetalDropped(false); setFlameTestOn(false); }}
+                              draggable={true}
+                              onDragStart={(e) => {
+                                e.dataTransfer.setData('text/plain', m.id);
+                                setSelectedMetalId(m.id);
+                              }}
+                              onClick={() => { playClickSound(); setSelectedMetalId(m.id); setMetalDropped(false); setFlameTestOn(false); }}
                               style={{
                                 padding: '8px 6px',
                                 borderRadius: '8px',
@@ -855,7 +997,7 @@ export default function ChemistryVirtualLab() {
                                 backgroundColor: selectedMetalId === m.id ? 'rgba(56, 189, 248, 0.16)' : 'rgba(255,255,255,0.04)',
                                 color: '#ffffff',
                                 textAlign: 'left',
-                                cursor: 'pointer'
+                                cursor: 'grab'
                               }}
                             >
                               <div style={{ fontSize: '13px', fontWeight: '900', color: m.flameColor }}>{m.symbol}</div>
@@ -892,7 +1034,7 @@ export default function ChemistryVirtualLab() {
                     <button type="button" onClick={handleResetAlkali} title="Làm lại" style={{ width: '32px', height: '32px', borderRadius: '50%', border: '1px solid rgba(255,255,255,0.2)', backgroundColor: 'transparent', color: '#ffffff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                       <RotateCcw size={14} />
                     </button>
-                    <button type="button" onClick={handleDropMetal} style={{ padding: '7px 16px', borderRadius: '999px', border: 'none', background: 'linear-gradient(135deg, #4f46e5, #6366f1)', color: '#ffffff', fontWeight: '800', fontSize: '12.5px', cursor: 'pointer' }}>
+                    <button type="button" onClick={() => handleDropMetal()} style={{ padding: '7px 16px', borderRadius: '999px', border: 'none', background: 'linear-gradient(135deg, #4f46e5, #6366f1)', color: '#ffffff', fontWeight: '800', fontSize: '12.5px', cursor: 'pointer' }}>
                       Thả {selectedMetal.symbol}
                     </button>
                     <button type="button" onClick={() => setAlkaliBurnerOn(b => !b)} style={{ padding: '7px 12px', borderRadius: '999px', border: '1px solid rgba(255,255,255,0.2)', backgroundColor: alkaliBurnerOn ? '#ea580c' : 'rgba(255,255,255,0.08)', color: '#ffffff', fontWeight: '700', fontSize: '12px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}>
